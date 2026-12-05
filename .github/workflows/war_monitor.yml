@@ -1,0 +1,74 @@
+
+name: Iran-US War Monitor
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: iran-us-war-monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v5
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Restore state
+        run: |
+          if git fetch origin war-state; then
+            git show FETCH_HEAD:war_seen.json > war_seen.json || echo '{"urls":[],"titles":[]}' > war_seen.json
+          else
+            echo '{"urls":[],"titles":[]}' > war_seen.json
+          fi
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run monitor
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+        run: python war_monitor.py
+
+      - name: Save state
+        if: always()
+        run: |
+          if [ -f war_seen.json ]; then
+            cp war_seen.json /tmp/war_seen.json
+          else
+            echo '{"urls":[],"titles":[]}' > /tmp/war_seen.json
+          fi
+
+          rm -f war_seen.json
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git fetch origin war-state; then
+            git checkout -B war-state origin/war-state
+          else
+            git checkout --orphan war-state
+            git rm -rf . || true
+          fi
+
+          cp /tmp/war_seen.json war_seen.json
+          git add -f war_seen.json
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Update war monitor state"
+            git push origin war-state
+          fi
