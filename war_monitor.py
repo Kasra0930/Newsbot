@@ -21,7 +21,7 @@ from rapidfuzz import fuzz
 # =========================================================
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
-DESTINATION_CHANNEL = os.environ["DESTINATION_CHANNEL"]
+DESTINATION_CHANNEL = os.environ["CHANNEL_ID"]
 
 FARS_KHABARI_CHANNEL = "FarsKhabari"
 
