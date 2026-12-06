@@ -1,151 +1,141 @@
-
 import os
 import re
 import json
 import time
-import html
 import logging
+import html
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+from urllib.parse import urlparse
+
 import requests
 import feedparser
 import jdatetime
 
-from datetime import datetime
-from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup
-from dotenv import load_dotenv
 from rapidfuzz import fuzz
-from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
 
 
-# ==================================================
-# CONFIG
-# ==================================================
+# =========================================================
+# CONFIGURATION
+# =========================================================
 
-load_dotenv()
-
-BOT_TOKEN = os.getenv("BOT_TOKEN")
-DESTINATION_CHANNEL = os.getenv("DESTINATION_CHANNEL")
+BOT_TOKEN = os.environ["BOT_TOKEN"]
+DESTINATION_CHANNEL = os.environ["DESTINATION_CHANNEL"]
 
 FARS_KHABARI_CHANNEL = "FarsKhabari"
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 
-CHECK_INTERVAL = 600
-DAILY_REPORT_HOUR = 22
-
 STATE_FILE = "state.json"
 
-MAX_HISTORY = 1000
-SIMILARITY_THRESHOLD = 88
-PUBLISHED_THRESHOLD = 93
+CHECK_INTERVAL = 10 * 60
 
-HEADERS = {
+MAX_HISTORY = 500
+MAX_MESSAGE_LENGTH = 3900
+
+SESSION = requests.Session()
+SESSION.headers.update({
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 Chrome/120 Safari/537.36"
+        "AppleWebKit/537.36 Chrome/120.0 Safari/537.36"
     )
-}
+})
 
 
-# ==================================================
-# RSS SOURCES
-# ==================================================
-
-RSS_SOURCES = {
-    "BBC فارسی":
-        "https://feeds.bbci.co.uk/persian/rss.xml",
-
-    "دویچه‌وله فارسی":
-        "https://rss.dw.com/rdf/rss-fa-all",
-
-    "الجزیره":
-        "https://www.aljazeera.com/xml/rss/all.xml",
-
-    "گاردین":
-        "https://www.theguardian.com/world/iran/rss",
-
-    "فرانس ۲۴":
-        "https://www.france24.com/en/rss",
-
-    "NPR":
-        "https://feeds.npr.org/1004/rss.xml",
-
-    "Google News فارسی":
-        "https://news.google.com/rss/search?"
-        "q=ایران+آمریکا+جنگ+OR+حمله+OR+موشک+OR+مذاکره"
-        "&hl=fa&gl=IR&ceid=IR:fa",
-
-    "Google News انگلیسی":
-        "https://news.google.com/rss/search?"
-        "q=Iran+US+war+OR+attack+OR+strike+OR+military"
-        "&hl=en-US&gl=US&ceid=US:en"
-}
-
-
-# ==================================================
-# RELEVANCE FILTER
-# ==================================================
-
-IRAN_WORDS = [
-    "ایران",
-    "ایرانی",
-    "تهران",
-    "iran",
-    "iranian",
-    "tehran"
-]
-
-EVENT_WORDS = [
-    "جنگ",
-    "حمله",
-    "موشک",
-    "پهپاد",
-    "انفجار",
-    "درگیری",
-    "آمریکا",
-    "اسرائیل",
-    "نظامی",
-    "ارتش",
-    "تحریم",
-    "مذاکره",
-    "آتش‌بس",
-    "حمله هوایی",
-    "پایگاه",
-    "نیروی دریایی",
-    "war",
-    "attack",
-    "strike",
-    "missile",
-    "drone",
-    "military",
-    "israel",
-    "united states",
-    "ceasefire",
-    "nuclear",
-    "sanction",
-    "bombing",
-    "airstrike"
-]
-
-PERSIAN_PATTERN = re.compile(r"[\u0600-\u06FF]")
-
-
-# ==================================================
+# =========================================================
 # LOGGING
-# ==================================================
+# =========================================================
 
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s | %(levelname)s | %(message)s"
 )
 
+log = logging.getLogger("IranNewsMonitor")
 
-# ==================================================
+
+# =========================================================
+# RSS SOURCES
+# =========================================================
+
+RSS_SOURCES = [
+    {
+        "name": "BBC فارسی",
+        "url": "https://feeds.bbci.co.uk/persian/rss.xml"
+    },
+    {
+        "name": "دویچه وله فارسی",
+        "url": "https://rss.dw.com/rdf/rss-fa-all"
+    },
+    {
+        "name": "الجزیره",
+        "url": "https://www.aljazeera.com/xml/rss/all.xml"
+    },
+    {
+        "name": "گاردین",
+        "url": "https://www.theguardian.com/world/iran/rss"
+    },
+    {
+        "name": "فرانس ۲۴",
+        "url": "https://www.france24.com/en/rss"
+    },
+    {
+        "name": "NPR",
+        "url": "https://feeds.npr.org/1004/rss.xml"
+    },
+    {
+        "name": "Google News ایران",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=Iran+OR+Tehran&hl=en-US&gl=US&ceid=US:en"
+        )
+    },
+    {
+        "name": "Google News اسرائیل",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=Israel+OR+Middle+East&hl=en-US&gl=US&ceid=US:en"
+        )
+    },
+    {
+        "name": "Google News فارسی",
+        "url": (
+            "https://news.google.com/rss/search?"
+            "q=ایران+OR+اسرائیل+OR+آمریکا&"
+            "hl=fa&gl=IR&ceid=IR:fa"
+        )
+    }
+]
+
+
+# =========================================================
+# KEYWORDS
+# =========================================================
+
+REGION_KEYWORDS = [
+    "iran", "iranian", "tehran",
+    "israel", "israeli",
+    "united states", "united states of america",
+    "usa", "american", "washington",
+    "middle east", "persian gulf",
+    "gaza", "palestine", "palestinian",
+    "lebanon", "hezbollah",
+    "syria", "iraq", "yemen",
+    "ایران", "ایرانی", "تهران",
+    "اسرائیل", "اسرائیلی",
+    "آمریکا", "ایالات متحده",
+    "خاورمیانه", "خلیج فارس",
+    "غزه", "فلسطین", "لبنان",
+    "حزب الله", "سوریه", "عراق", "یمن"
+]
+
+
+# =========================================================
 # STATE MANAGEMENT
-# ==================================================
+# =========================================================
 
 def load_state():
-
     if not os.path.exists(STATE_FILE):
         return {
             "published": [],
@@ -155,16 +145,16 @@ def load_state():
 
     try:
         with open(STATE_FILE, "r", encoding="utf-8") as file:
-            state = json.load(file)
+            data = json.load(file)
 
-        state.setdefault("published", [])
-        state.setdefault("daily_report_date", None)
-        state.setdefault("daily_report_message_id", None)
+        data.setdefault("published", [])
+        data.setdefault("daily_report_date", None)
+        data.setdefault("daily_report_message_id", None)
 
-        return state
+        return data
 
-    except Exception:
-        logging.exception("State loading failed")
+    except Exception as error:
+        log.error("State loading error: %s", error)
 
         return {
             "published": [],
@@ -174,7 +164,6 @@ def load_state():
 
 
 def save_state(state):
-
     temporary_file = STATE_FILE + ".tmp"
 
     with open(temporary_file, "w", encoding="utf-8") as file:
@@ -188,93 +177,79 @@ def save_state(state):
     os.replace(temporary_file, STATE_FILE)
 
 
-# ==================================================
-# TEXT TOOLS
-# ==================================================
+# =========================================================
+# TEXT UTILITIES
+# =========================================================
 
-def clean_text(text):
+def clean_text(value):
+    if not value:
+        return ""
 
-    text = BeautifulSoup(
-        text or "",
-        "html.parser"
-    ).get_text(" ")
+    soup = BeautifulSoup(str(value), "html.parser")
+    text = soup.get_text(" ", strip=True)
 
     text = html.unescape(text)
-
     text = re.sub(r"\s+", " ", text)
 
     return text.strip()
 
 
-def normalize_url(url):
-
-    try:
-
-        parsed = urlparse(url)
-
-        ignored_parameters = {
-            "utm_source",
-            "utm_medium",
-            "utm_campaign",
-            "utm_term",
-            "utm_content",
-            "fbclid",
-            "gclid"
-        }
-
-        query = [
-            (key, value)
-            for key, value in parse_qsl(parsed.query)
-            if key.lower() not in ignored_parameters
-        ]
-
-        return urlunparse((
-            parsed.scheme,
-            parsed.netloc.lower(),
-            parsed.path.rstrip("/"),
-            "",
-            urlencode(query),
-            ""
-        ))
-
-    except Exception:
-        return url
+def contains_persian(text):
+    return bool(re.search(r"[\u0600-\u06FF]", text))
 
 
 def is_relevant(text):
-
     text = text.lower()
 
-    has_iran = any(
-        word in text
-        for word in IRAN_WORDS
+    return any(
+        keyword.lower() in text
+        for keyword in REGION_KEYWORDS
     )
 
-    has_event = any(
-        word in text
-        for word in EVENT_WORDS
+
+def current_time():
+    return datetime.now(TEHRAN)
+
+
+def format_time(value=None):
+    if value is None:
+        value = current_time()
+
+    return value.strftime("%Y/%m/%d - %H:%M")
+
+
+def format_dates():
+    now = current_time()
+
+    jalali = jdatetime.datetime.fromgregorian(
+        datetime=now.replace(tzinfo=None)
     )
 
-    return has_iran and has_event
+    gregorian_date = now.strftime("%Y/%m/%d")
+
+    jalali_date = (
+        f"{jalali.year}/{jalali.month:02d}/{jalali.day:02d}"
+    )
+
+    return jalali_date, gregorian_date
 
 
-# ==================================================
+# =========================================================
 # TRANSLATION
-# ==================================================
+# =========================================================
 
 def translate_to_persian(text):
+    text = clean_text(text)
 
     if not text:
         return ""
 
-    if PERSIAN_PATTERN.search(text):
+    if contains_persian(text):
         return text
 
     try:
-
-        response = requests.get(
+        response = SESSION.get(
             "https://translate.googleapis.com/translate_a/single",
-
             params={
                 "client": "gtx",
                 "sl": "auto",
@@ -282,9 +257,7 @@ def translate_to_persian(text):
                 "dt": "t",
                 "q": text[:4500]
             },
-
-            headers=HEADERS,
-            timeout=15
+            timeout=20
         )
 
         response.raise_for_status()
@@ -297,31 +270,27 @@ def translate_to_persian(text):
             if part and part[0]
         )
 
-        return translated.strip() or text
+        return clean_text(translated) or text
 
-    except Exception:
-
-        logging.warning("Translation failed")
-
+    except Exception as error:
+        log.warning("Translation error: %s", error)
         return text
 
 
-# ==================================================
+# =========================================================
 # RSS READER
-# ==================================================
+# =========================================================
 
-def read_rss():
-
+def read_rss_sources():
     articles = []
 
-    for source_name, feed_url in RSS_SOURCES.items():
-
+    for source in RSS_SOURCES:
         try:
+            log.info("Reading RSS: %s", source["name"])
 
-            response = requests.get(
-                feed_url,
-                headers=HEADERS,
-                timeout=20
+            response = SESSION.get(
+                source["url"],
+                timeout=25
             )
 
             response.raise_for_status()
@@ -339,55 +308,48 @@ def read_rss():
                     or entry.get("description", "")
                 )
 
-                link = entry.get("link", "")
+                link = entry.get("link", "").strip()
 
                 if not title or not link:
                     continue
 
-                combined = title + " " + summary
+                combined_text = title + " " + summary
 
-                if not is_relevant(combined):
+                if not is_relevant(combined_text):
                     continue
 
                 articles.append({
                     "title": title,
                     "summary": summary,
-                    "url": normalize_url(link),
-                    "source": source_name
+                    "url": link,
+                    "source": source["name"],
+                    "timestamp": current_time().isoformat(),
+                    "origin": "rss"
                 })
 
-            logging.info(
-                "%s: %s entries",
-                source_name,
-                len(feed.entries)
-            )
-
-        except Exception:
-
-            logging.exception(
-                "RSS error: %s",
-                source_name
+        except Exception as error:
+            log.warning(
+                "RSS error (%s): %s",
+                source["name"],
+                error
             )
 
     return articles
 
 
-# ==================================================
-# FARSKHABARI READER
-# ==================================================
+# =========================================================
+# FARS KHABARI READER
+# =========================================================
 
 def read_fars_khabari():
-
     articles = []
 
     url = f"https://t.me/s/{FARS_KHABARI_CHANNEL}"
 
     try:
-
-        response = requests.get(
+        response = SESSION.get(
             url,
-            headers=HEADERS,
-            timeout=20
+            timeout=25
         )
 
         response.raise_for_status()
@@ -403,7 +365,7 @@ def read_fars_khabari():
 
         for message in messages:
 
-            # Skip forwarded posts
+            # Skip forwarded messages
             forwarded = message.select_one(
                 ".tgme_widget_message_forwarded_from"
             )
@@ -418,191 +380,200 @@ def read_fars_khabari():
             if not text_element:
                 continue
 
-            title = clean_text(
+            title_and_text = clean_text(
                 text_element.get_text(" ", strip=True)
             )
 
-            if len(title) < 30:
+            if len(title_and_text) < 40:
                 continue
 
-            if not is_relevant(title):
+            if not is_relevant(title_and_text):
                 continue
 
-            post_id = message.get("data-post", "")
+            link_element = message.select_one(
+                ".tgme_widget_message_date"
+            )
 
-            if not post_id:
+            if not link_element:
                 continue
+
+            link = link_element.get("href", "")
+
+            if not link:
+                continue
+
+            parts = title_and_text.split("\n", 1)
+
+            title = parts[0][:250]
+            summary = (
+                parts[1]
+                if len(parts) > 1
+                else title_and_text
+            )
 
             articles.append({
-                "title": title[:250],
-                "summary": title,
-                "url": f"https://t.me/{post_id}",
-                "source": "فارس‌خبری"
+                "title": title,
+                "summary": summary,
+                "url": link,
+                "source": "فارس خبری",
+                "timestamp": current_time().isoformat(),
+                "origin": "fars_khabari"
             })
 
-        logging.info(
-            "FarsKhabari: %s entries",
-            len(articles)
-        )
-
-    except Exception:
-
-        logging.exception(
-            "FarsKhabari reading failed"
+    except Exception as error:
+        log.warning(
+            "FarsKhabari reader error: %s",
+            error
         )
 
     return articles
 
 
-# ==================================================
-# DUPLICATE DETECTOR
-# ==================================================
+# =========================================================
+# DUPLICATE DETECTION
+# =========================================================
 
-def similar_titles(title1, title2):
+def normalize_title(title):
+    title = title.lower()
 
-    return fuzz.token_set_ratio(
-        title1.lower(),
-        title2.lower()
+    title = re.sub(
+        r"[^\w\s\u0600-\u06FF]",
+        " ",
+        title
     )
+
+    title = re.sub(r"\s+", " ", title)
+
+    return title.strip()
+
+
+def are_duplicates(article_a, article_b):
+    title_a = normalize_title(article_a["title"])
+    title_b = normalize_title(article_b["title"])
+
+    if not title_a or not title_b:
+        return False
+
+    score = fuzz.token_set_ratio(
+        title_a,
+        title_b
+    )
+
+    return score >= 88
 
 
 def group_articles(articles):
-
     groups = []
 
     for article in articles:
 
-        found_group = None
+        matched_group = None
 
         for group in groups:
 
-            score = similar_titles(
-                article["title"],
-                group[0]["title"]
-            )
-
-            if score >= SIMILARITY_THRESHOLD:
-
-                found_group = group
+            if any(
+                are_duplicates(article, existing)
+                for existing in group
+            ):
+                matched_group = group
                 break
 
-        if found_group is None:
-
-            groups.append([article])
-
+        if matched_group is not None:
+            matched_group.append(article)
         else:
-
-            # Avoid duplicate URLs inside a group
-            existing_urls = {
-                item["url"]
-                for item in found_group
-            }
-
-            if article["url"] not in existing_urls:
-                found_group.append(article)
+            groups.append([article])
 
     return groups
 
 
-def already_published(title, url, state):
+def already_published(article, history):
+    now = current_time()
 
-    normalized_url = normalize_url(url)
+    for old in history:
 
-    for old in state.get("published", []):
-
-        old_url = normalize_url(
-            old.get("url", "")
-        )
-
-        if normalized_url and normalized_url == old_url:
+        if article["url"] == old.get("url"):
             return True
 
-        old_title = old.get("title", "")
+        old_time = old.get("published_at")
 
-        if not old_title:
+        if not old_time:
             continue
 
-        score = similar_titles(
-            title,
-            old_title
+        try:
+            old_datetime = datetime.fromisoformat(
+                old_time
+            )
+
+            if old_datetime.tzinfo is None:
+                old_datetime = old_datetime.replace(
+                    tzinfo=TEHRAN
+                )
+
+            if now - old_datetime > timedelta(hours=36):
+                continue
+
+        except Exception:
+            continue
+
+        old_title = normalize_title(
+            old.get("title", "")
         )
 
-        if score >= PUBLISHED_THRESHOLD:
+        new_title = normalize_title(
+            article["title"]
+        )
+
+        if fuzz.token_set_ratio(
+            old_title,
+            new_title
+        ) >= 92:
             return True
 
     return False
 
 
-# ==================================================
+# =========================================================
 # TELEGRAM API
-# ==================================================
+# =========================================================
 
 def telegram_request(method, payload):
-
-    if not BOT_TOKEN:
-        logging.error("BOT_TOKEN is missing")
-        return None
-
     url = (
         f"https://api.telegram.org/"
         f"bot{BOT_TOKEN}/{method}"
     )
 
-    try:
+    response = SESSION.post(
+        url,
+        json=payload,
+        timeout=30
+    )
 
-        response = requests.post(
-            url,
-            json=payload,
-            timeout=30
+    response.raise_for_status()
+
+    result = response.json()
+
+    if not result.get("ok"):
+        raise RuntimeError(
+            result.get("description", "Telegram API error")
         )
 
-        response.raise_for_status()
-
-        result = response.json()
-
-        if not result.get("ok"):
-            logging.error(
-                "Telegram API error: %s",
-                result
-            )
-            return None
-
-        return result.get("result")
-
-    except Exception:
-
-        logging.exception(
-            "Telegram request failed: %s",
-            method
-        )
-
-        return None
+    return result["result"]
 
 
-def send_telegram(text):
-
-    if not DESTINATION_CHANNEL:
-        logging.error("Destination channel missing")
-        return None
-
-    result = telegram_request(
+def send_message(text, disable_preview=True):
+    return telegram_request(
         "sendMessage",
         {
             "chat_id": DESTINATION_CHANNEL,
             "text": text,
-            "disable_web_page_preview": True
+            "parse_mode": "HTML",
+            "disable_web_page_preview": disable_preview
         }
     )
 
-    if result:
-        return result.get("message_id")
 
-    return None
-
-
-def pin_telegram_message(message_id):
-
-    result = telegram_request(
+def pin_message(message_id):
+    return telegram_request(
         "pinChatMessage",
         {
             "chat_id": DESTINATION_CHANNEL,
@@ -611,440 +582,329 @@ def pin_telegram_message(message_id):
         }
     )
 
-    return result is not None
+
+def unpin_message(message_id):
+    try:
+        return telegram_request(
+            "unpinChatMessage",
+            {
+                "chat_id": DESTINATION_CHANNEL,
+                "message_id": message_id
+            }
+        )
+
+    except Exception as error:
+        log.warning(
+            "Could not unpin previous report: %s",
+            error
+        )
+
+        return None
 
 
-def unpin_telegram_message(message_id):
+# =========================================================
+# NEWS MESSAGE BUILDER
+# =========================================================
 
-    if not message_id:
-        return False
-
-    result = telegram_request(
-        "unpinChatMessage",
-        {
-            "chat_id": DESTINATION_CHANNEL,
-            "message_id": message_id
-        }
+def build_news_message(group):
+    # Prefer the article with the longest summary.
+    main_article = max(
+        group,
+        key=lambda item: len(item.get("summary", ""))
     )
-
-    return result is not None
-
-
-# ==================================================
-# NEWS POST CREATOR
-# ==================================================
-
-def create_news_post(group):
-
-    main_article = group[0]
 
     title = translate_to_persian(
         main_article["title"]
     )
 
     summary = translate_to_persian(
-        main_article["summary"]
+        main_article.get("summary", "")
     )
 
-    if not summary:
-        summary = title
+    title = html.escape(title)
+    summary = html.escape(summary)
 
-    if len(summary) > 2500:
-
-        summary = (
-            summary[:2500].rsplit(" ", 1)[0]
-            + "..."
-        )
-
-    lines = [
-        f"📰 {title}",
-        "",
-        summary,
-        "",
-        "منابع:"
-    ]
-
-    unique_sources = {}
+    sources = []
+    seen_urls = set()
 
     for article in group:
 
-        unique_sources[
+        link = article["url"]
+
+        if link in seen_urls:
+            continue
+
+        seen_urls.add(link)
+
+        source_name = html.escape(
             article["source"]
-        ] = article["url"]
-
-    for source_name, source_url in unique_sources.items():
-
-        lines.append(
-            f"• {source_name}: {source_url}"
         )
 
-    lines.extend([
-        "",
-        "— Iran News Monitor"
-    ])
+        safe_url = html.escape(
+            link,
+            quote=True
+        )
 
-    return "\n".join(lines)
+        sources.append(
+            f'• <a href="{safe_url}">{source_name}</a>'
+        )
 
+    sources_text = "\n".join(sources)
 
-# ==================================================
-# MAIN NEWS MONITOR
-# ==================================================
-
-def run_monitor():
-
-    state = load_state()
-
-    logging.info("Checking news sources...")
-
-    articles = read_rss()
-
-    articles.extend(
-        read_fars_khabari()
+    message = (
+        f"📰 <b>{title}</b>\n\n"
+        f"{summary}\n\n"
+        f"<b>منابع:</b>\n"
+        f"{sources_text}\n\n"
+        f"<i>زمان انتشار: {format_time()}</i>"
     )
 
-    logging.info(
-        "Collected %s articles",
-        len(articles)
-    )
+    if len(message) > MAX_MESSAGE_LENGTH:
+        message = message[:MAX_MESSAGE_LENGTH - 30]
+        message += "\n\n<i>ادامه متن کوتاه شده است.</i>"
 
+    return message
+
+
+# =========================================================
+# PUBLISH NEWS
+# =========================================================
+
+def publish_news(articles, state):
     groups = group_articles(articles)
+
+    published_count = 0
 
     for group in groups:
 
-        title = group[0]["title"]
-        url = group[0]["url"]
-
-        if already_published(
-            title,
-            url,
-            state
+        # Avoid publishing the same news more than once.
+        if any(
+            already_published(
+                article,
+                state["published"]
+            )
+            for article in group
         ):
             continue
 
-        post = create_news_post(group)
+        try:
+            message = build_news_message(group)
 
-        message_id = send_telegram(post)
+            result = send_message(message)
 
-        if not message_id:
+            message_id = result["message_id"]
+
+            main_article = max(
+                group,
+                key=lambda item: len(item.get("summary", ""))
+            )
+
+            history_item = {
+                "title": main_article["title"],
+                "summary": main_article.get("summary", ""),
+                "url": main_article["url"],
+                "published_at": current_time().isoformat(),
+                "message_id": message_id,
+                "sources": [
+                    article["source"]
+                    for article in group
+                ]
+            }
+
+            state["published"].append(history_item)
+
+            state["published"] = state["published"][
+                -MAX_HISTORY:
+            ]
+
+            save_state(state)
+
+            published_count += 1
+
+            log.info(
+                "Published: %s",
+                main_article["title"]
+            )
+
+            time.sleep(2)
+
+        except Exception as error:
+            log.error(
+                "Publishing error: %s",
+                error
+            )
+
+    return published_count
+
+
+# =========================================================
+# DAILY REPORT
+# =========================================================
+
+def build_daily_report(state):
+    now = current_time()
+
+    yesterday = now - timedelta(hours=24)
+
+    recent_news = []
+
+    for item in state["published"]:
+
+        published_at = item.get("published_at")
+
+        if not published_at:
             continue
 
-        # Store all source links and original content
-        sources = []
+        try:
+            date = datetime.fromisoformat(
+                published_at
+            )
 
-        for article in group:
+            if date.tzinfo is None:
+                date = date.replace(
+                    tzinfo=TEHRAN
+                )
 
-            sources.append({
-                "name": article["source"],
-                "url": article["url"]
-            })
+            if date >= yesterday:
+                recent_news.append(item)
 
-        state["published"].append({
-            "title": title,
-            "body": group[0]["summary"],
-            "url": url,
-            "sources": sources,
-            "time": int(time.time())
-        })
-
-        state["published"] = (
-            state["published"][-MAX_HISTORY:]
-        )
-
-        save_state(state)
-
-        logging.info(
-            "Published: %s",
-            title[:100]
-        )
-
-        time.sleep(2)
-
-    logging.info("News check finished.")
-
-
-# ==================================================
-# DAILY REPORT DATA
-# ==================================================
-
-def get_today_news(state):
-
-    now = datetime.now(TEHRAN)
-
-    today = now.date()
-
-    result = []
-
-    for article in state.get("published", []):
-
-        timestamp = article.get("time")
-
-        if not timestamp:
+        except Exception:
             continue
 
-        article_date = datetime.fromtimestamp(
-            timestamp,
-            TEHRAN
-        ).date()
-
-        if article_date == today:
-            result.append(article)
-
-    return result
-
-
-# ==================================================
-# DAILY REPORT CREATOR
-# ==================================================
-
-def create_daily_report(articles):
-
-    if not articles:
-        return None
-
-    # Sort from oldest to newest
-    articles = sorted(
-        articles,
-        key=lambda item: item.get("time", 0)
-    )
-
-    now = datetime.now(TEHRAN)
-
-    jalali_date = jdatetime.date.fromgregorian(
-        date=now.date()
-    )
-
-    jalali_text = jalali_date.strftime("%Y/%m/%d")
-
-    gregorian_text = now.strftime("%Y-%m-%d")
+    jalali_date, gregorian_date = format_dates()
 
     lines = [
-        "📊 مرور تحولات امروز",
-        f"📅 تاریخ شمسی: {jalali_text}",
-        f"🌐 تاریخ میلادی: {gregorian_text}",
+        "📊 <b>گزارش روزانه اخبار</b>",
         "",
-        "━━━━━━━━━━━━━━━━",
+        f"📅 تاریخ شمسی: {jalali_date}",
+        f"📅 تاریخ میلادی: {gregorian_date}",
         "",
-        "مهم‌ترین اخبار امروز:",
+        f"📰 تعداد خبرهای منتشرشده: {len(recent_news)}",
+        "",
+        "<b>مهم‌ترین خبرها:</b>",
         ""
     ]
 
-    # Limit report to 15 news items
-    selected_articles = articles[-15:]
-
-    for index, article in enumerate(
-        selected_articles,
+    for index, item in enumerate(
+        recent_news[-15:],
         start=1
     ):
 
         title = translate_to_persian(
-            article.get("title", "")
+            item.get("title", "")
         )
 
-        body = translate_to_persian(
-            article.get("body", "")
-        )
+        title = html.escape(title)
 
-        timestamp = article.get("time", 0)
-
-        time_text = datetime.fromtimestamp(
-            timestamp,
-            TEHRAN
-        ).strftime("%H:%M")
-
-        lines.append(
-            f"{index}. {title}"
+        link = html.escape(
+            item.get("url", ""),
+            quote=True
         )
 
         lines.append(
-            f"🕒 ساعت {time_text}"
+            f'{index}. <a href="{link}">{title}</a>'
         )
 
-        if body and body != article.get("title", ""):
+    if not recent_news:
+        lines.append(
+            "در ۲۴ ساعت گذشته خبری ثبت نشده است."
+        )
 
-            short_body = body[:350]
-
-            if len(body) > 350:
-                short_body += "..."
-
-            lines.append(short_body)
-
-        sources = article.get("sources", [])
-
-        if sources:
-
-            source_names = []
-
-            for source in sources[:3]:
-
-                name = source.get(
-                    "name",
-                    "منبع"
-                )
-
-                url = source.get("url", "")
-
-                if url:
-                    source_names.append(
-                        f"{name}: {url}"
-                    )
-
-            if source_names:
-
-                lines.append(
-                    "منابع: " + " | ".join(source_names)
-                )
-
-        elif article.get("url"):
-
-            lines.append(
-                "منبع: " + article["url"]
-            )
-
-        lines.append("")
-        lines.append("━━━━━━━━━━━━━━━━")
-        lines.append("")
-
-    lines.append(
-        "— Iran News Monitor"
-    )
+    lines.extend([
+        "",
+        "━━━━━━━━━━━━━━━━",
+        "<i>گزارش خودکار رصد اخبار</i>"
+    ])
 
     report = "\n".join(lines)
 
-    # Telegram message limit
-    if len(report) > 4000:
-
-        report = report[:3950]
-
-        report += "\n\nادامه گزارش در آرشیو اخبار موجود است."
+    if len(report) > MAX_MESSAGE_LENGTH:
+        report = report[:MAX_MESSAGE_LENGTH - 30]
+        report += "\n\n<i>بخش پایانی گزارش کوتاه شده است.</i>"
 
     return report
 
 
-# ==================================================
-# DAILY REPORT SCHEDULER
-# ==================================================
+def publish_daily_report(state):
+    now = current_time()
 
-def check_daily_report():
+    # Only send the report after 22:00 Tehran time.
+    if now.hour < 22:
+        return
+
+    today = now.strftime("%Y-%m-%d")
+
+    if state.get("daily_report_date") == today:
+        return
+
+    try:
+        report = build_daily_report(state)
+
+        result = send_message(report)
+
+        new_message_id = result["message_id"]
+
+        pin_message(new_message_id)
+
+        old_message_id = state.get(
+            "daily_report_message_id"
+        )
+
+        if old_message_id:
+            unpin_message(old_message_id)
+
+        state["daily_report_date"] = today
+        state["daily_report_message_id"] = new_message_id
+
+        save_state(state)
+
+        log.info("Daily report published and pinned.")
+
+    except Exception as error:
+        log.error(
+            "Daily report error: %s",
+            error
+        )
+
+
+# =========================================================
+# MAIN: ONE EXECUTION FOR GITHUB ACTIONS
+# =========================================================
+
+def main():
+    log.info("Iran News Monitor started.")
 
     state = load_state()
 
-    now = datetime.now(TEHRAN)
+    # Read news sources.
+    rss_articles = read_rss_sources()
+    fars_articles = read_fars_khabari()
 
-    # Wait until 22:00
-    if now.hour < DAILY_REPORT_HOUR:
-        return
+    all_articles = rss_articles + fars_articles
 
-    today_key = now.strftime("%Y-%m-%d")
-
-    # Prevent duplicate daily reports
-    if state.get("daily_report_date") == today_key:
-        return
-
-    articles = get_today_news(state)
-
-    if not articles:
-
-        logging.info(
-            "No published news for daily report."
-        )
-
-        return
-
-    report = create_daily_report(articles)
-
-    if not report:
-        return
-
-    message_id = send_telegram(report)
-
-    if not message_id:
-        return
-
-    old_message_id = state.get(
-        "daily_report_message_id"
+    log.info(
+        "Collected %s articles.",
+        len(all_articles)
     )
 
-    pinned = pin_telegram_message(
-        message_id
+    # Publish new articles.
+    count = publish_news(
+        all_articles,
+        state
     )
 
-    if pinned:
+    log.info(
+        "Published %s new articles.",
+        count
+    )
 
-        if old_message_id:
-
-            unpin_telegram_message(
-                old_message_id
-            )
-
-        state["daily_report_message_id"] = message_id
-
-    else:
-
-        logging.error(
-            "Daily report sent but pin failed."
-        )
-
-    state["daily_report_date"] = today_key
+    # Check whether it is time for the daily report.
+    publish_daily_report(state)
 
     save_state(state)
 
-    logging.info(
-        "Daily report published for %s",
-        today_key
-    )
+    log.info("Execution completed.")
 
-
-# ==================================================
-# MAIN LOOP
-# ==================================================
-
-def main():
-
-    if not BOT_TOKEN:
-        raise SystemExit(
-            "BOT_TOKEN is missing from .env"
-        )
-
-    if not DESTINATION_CHANNEL:
-        raise SystemExit(
-            "DESTINATION_CHANNEL is missing from .env"
-        )
-
-    logging.info(
-        "Iran News Monitor started."
-    )
-
-    last_news_check = 0
-
-    while True:
-
-        try:
-
-            current_time = time.time()
-
-            if (
-                current_time - last_news_check
-                >= CHECK_INTERVAL
-            ):
-
-                run_monitor()
-
-                last_news_check = time.time()
-
-            check_daily_report()
-
-        except Exception:
-
-            logging.exception(
-                "Main loop error"
-            )
-
-        time.sleep(30)
-
-
-# ==================================================
-# START
-# ==================================================
 
 if __name__ == "__main__":
     main()
