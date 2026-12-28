@@ -1,6 +1,12 @@
 name: Iran News Monitor
 
 on:
+  push:
+    paths:
+      - "bot.py"
+      - ".github/workflows/news.yml"
+      - "requirements.txt"
+
   schedule:
     - cron: "*/10 * * * *"
 
