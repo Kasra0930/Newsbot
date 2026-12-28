@@ -20,8 +20,25 @@ from rapidfuzz import fuzz
 # CONFIGURATION
 # =========================================================
 
-BOT_TOKEN = os.environ["BOT_TOKEN"]
-DESTINATION_CHANNEL = os.environ["CHANNEL_ID"]
+BOT_TOKEN = (
+    os.environ.get("BOT_TOKEN")
+    or os.environ.get("TELEGRAM_BOT_TOKEN")
+)
+
+DESTINATION_CHANNEL = (
+    os.environ.get("CHANNEL_ID")
+    or os.environ.get("DESTINATION_CHANNEL")
+)
+
+if not BOT_TOKEN:
+    raise RuntimeError(
+        "Missing Telegram bot token. Configure BOT_TOKEN or TELEGRAM_BOT_TOKEN."
+    )
+
+if not DESTINATION_CHANNEL:
+    raise RuntimeError(
+        "Missing destination channel. Configure CHANNEL_ID or DESTINATION_CHANNEL."
+    )
 
 FARS_KHABARI_CHANNEL = "FarsKhabari"
 

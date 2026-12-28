@@ -36,9 +36,13 @@ jobs:
 
       - name: Run news monitor
         env:
-          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
-          DESTINATION_CHANNEL: ${{ secrets.DESTINATION_CHANNEL }}
-        run: python bot.py
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN || secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN || secrets.BOT_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID || secrets.DESTINATION_CHANNEL }}
+          DESTINATION_CHANNEL: ${{ secrets.DESTINATION_CHANNEL || secrets.CHANNEL_ID }}
+        run: |
+          python -m compileall -q bot.py
+          python bot.py
 
       - name: Save news state
         run: |
