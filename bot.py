@@ -225,13 +225,38 @@ def clean_text(value):
 
 
 def clean_message_text(element):
-    """Clean Telegram text without destroying paragraphs and list breaks."""
+    """Keep inline emoji/text together and preserve only real paragraph breaks."""
+    from bs4 import NavigableString
+
     for br in element.find_all("br"):
-        br.replace_with("\n")
-    text = element.get_text("\n", strip=True)
+        br.replace_with(NavigableString("\n"))
+
+    text = element.get_text("", strip=True)
     text = html.unescape(text).replace("\r", "")
-    text = re.sub(r"[ \t]+", " ", text)
-    text = re.sub(r" *\n *", "\n", text)
+    text = re.sub(r"[ \t]*\n[ \t]*", "\n", text)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
+
+    # Remove common Telegram channel signature / engagement footer lines.
+    cleaned_lines = []
+    for line in text.splitlines():
+        stripped = line.strip()
+        if not stripped:
+            cleaned_lines.append("")
+            continue
+        if re.fullmatch(r"[@|💬✍️🚩📣🔔\s\w.]+", stripped) and (
+            "@" in stripped or stripped in {"|", "💬", "✍️", "🚩", "💬 | ✍️ 🚩"}
+        ):
+            continue
+        if re.search(r"@[\w\d_]{3,}", stripped):
+            stripped = re.sub(r"@[\w\d_]{3,}", "", stripped).strip(" |•—-")
+            if not stripped:
+                continue
+        if stripped in {"|", "✍️", "🚩", "💬"}:
+            continue
+        cleaned_lines.append(stripped)
+
+    text = "\n".join(cleaned_lines)
     text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
@@ -469,7 +494,7 @@ def read_telegram_channels():
 
                 lines = [line.strip() for line in text.splitlines() if line.strip()]
                 title = lines[0][:250] if lines else text[:250]
-                summary = "\\n".join(lines[1:]).strip() or text
+                summary = "\n".join(lines[1:]).strip() or text
                 articles.append({
                     "title": title,
                     "summary": summary,
