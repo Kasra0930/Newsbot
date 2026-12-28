@@ -40,7 +40,11 @@ if not DESTINATION_CHANNEL:
         "Missing destination channel. Configure CHANNEL_ID or DESTINATION_CHANNEL."
     )
 
-FARS_KHABARI_CHANNEL = "FarsKhabari"
+TELEGRAM_NEWS_CHANNELS = [
+    {"username": "khabari_18", "name": "خبری ۱۸"},
+    {"username": "EthadNews", "name": "اتحاد نیوز"},
+    {"username": "FarsKhabari", "name": "فارس خبری"},
+]
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 
@@ -50,6 +54,8 @@ CHECK_INTERVAL = 10 * 60
 
 MAX_HISTORY = 500
 MAX_MESSAGE_LENGTH = 3900
+MAX_NEWS_PER_RUN = 3
+MAX_NEWS_AGE_HOURS = 2
 
 SESSION = requests.Session()
 SESSION.headers.update({
@@ -355,93 +361,78 @@ def read_rss_sources():
 
 
 # =========================================================
-# FARS KHABARI READER
+# TELEGRAM CHANNEL READERS
 # =========================================================
-
-def read_fars_khabari():
+def read_telegram_channels():
     articles = []
+    cutoff = current_time() - timedelta(hours=MAX_NEWS_AGE_HOURS)
 
-    url = f"https://t.me/s/{FARS_KHABARI_CHANNEL}"
+    for channel in TELEGRAM_NEWS_CHANNELS:
+        username = channel["username"]
+        source_name = channel["name"]
+        url = f"https://t.me/s/{username}"
 
-    try:
-        response = SESSION.get(
-            url,
-            timeout=25
-        )
+        try:
+            log.info("Reading Telegram channel: @%s", username)
+            response = SESSION.get(url, timeout=25)
+            response.raise_for_status()
 
-        response.raise_for_status()
+            soup = BeautifulSoup(response.text, "html.parser")
+            messages = soup.select(".tgme_widget_message")
 
-        soup = BeautifulSoup(
-            response.text,
-            "html.parser"
-        )
+            for message in messages:
+                # Forwarded posts are skipped to reduce reposts.
+                if message.select_one(".tgme_widget_message_forwarded_from"):
+                    continue
 
-        messages = soup.select(
-            ".tgme_widget_message"
-        )
+                text_element = message.select_one(".tgme_widget_message_text")
+                date_element = message.select_one(".tgme_widget_message_date")
+                if not text_element or not date_element:
+                    continue
 
-        for message in messages:
+                text = clean_text(text_element.get_text(" ", strip=True))
+                if len(text) < 40:
+                    continue
 
-            # Skip forwarded messages
-            forwarded = message.select_one(
-                ".tgme_widget_message_forwarded_from"
+                date_value = date_element.select_one("time")
+                date_value = date_value.get("datetime") if date_value else None
+                if not date_value:
+                    continue
+
+                try:
+                    published_at = datetime.fromisoformat(
+                        date_value.replace("Z", "+00:00")
+                    ).astimezone(TEHRAN)
+                except (TypeError, ValueError):
+                    continue
+
+                # Ignore old posts on first run and after downtime.
+                if published_at < cutoff:
+                    continue
+
+                if not is_relevant(text):
+                    continue
+
+                link = date_element.get("href", "")
+                if not link:
+                    continue
+
+                title = text[:250]
+                articles.append({
+                    "title": title,
+                    "summary": text,
+                    "url": link,
+                    "source": source_name,
+                    "timestamp": published_at.isoformat(),
+                    "origin": username
+                })
+
+        except Exception as error:
+            log.warning(
+                "Telegram channel reader error (@%s): %s",
+                username,
+                error
             )
-
-            if forwarded:
-                continue
-
-            text_element = message.select_one(
-                ".tgme_widget_message_text"
-            )
-
-            if not text_element:
-                continue
-
-            title_and_text = clean_text(
-                text_element.get_text(" ", strip=True)
-            )
-
-            if len(title_and_text) < 40:
-                continue
-
-            if not is_relevant(title_and_text):
-                continue
-
-            link_element = message.select_one(
-                ".tgme_widget_message_date"
-            )
-
-            if not link_element:
-                continue
-
-            link = link_element.get("href", "")
-
-            if not link:
-                continue
-
-            parts = title_and_text.split("\n", 1)
-
-            title = parts[0][:250]
-            summary = (
-                parts[1]
-                if len(parts) > 1
-                else title_and_text
-            )
-
-            articles.append({
-                "title": title,
-                "summary": summary,
-                "url": link,
-                "source": "فارس خبری",
-                "timestamp": current_time().isoformat(),
-                "origin": "fars_khabari"
-            })
-
-    except Exception as error:
-        log.warning(
-            "FarsKhabari reader error: %s",
-            error
-        )
 
     return articles
 
@@ -688,11 +679,16 @@ def build_news_message(group):
 # =========================================================
 
 def publish_news(articles, state):
+    # Newest items first; publish only a small batch per 10-minute run.
+    articles.sort(key=lambda item: item.get("timestamp", ""), reverse=True)
     groups = group_articles(articles)
 
     published_count = 0
 
     for group in groups:
+        if published_count >= MAX_NEWS_PER_RUN:
+            log.info("Per-run publication limit reached (%s).", MAX_NEWS_PER_RUN)
+            break
 
         # Avoid publishing the same news more than once.
         if any(
@@ -895,9 +891,9 @@ def main():
 
     # Read news sources.
     rss_articles = read_rss_sources()
-    fars_articles = read_fars_khabari()
+    telegram_articles = read_telegram_channels()
 
-    all_articles = rss_articles + fars_articles
+    all_articles = rss_articles + telegram_articles
 
     log.info(
         "Collected %s articles.",
