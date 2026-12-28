@@ -224,13 +224,39 @@ def clean_text(value):
     return text.strip()
 
 
+def clean_message_text(element):
+    """Clean Telegram text without destroying paragraphs and list breaks."""
+    for br in element.find_all("br"):
+        br.replace_with("\\n")
+    text = element.get_text("\\n", strip=True)
+    text = html.unescape(text).replace("\\r", "")
+    text = re.sub(r"[ \\t]+", " ", text)
+    text = re.sub(r" *\\n *", "\\n", text)
+    text = re.sub(r"\\n{3,}", "\\n\\n", text)
+    return text.strip()
+
+
 def contains_persian(text):
     return bool(re.search(r"[\u0600-\u06FF]", text))
 
 
+BLOCKED_PROMO_TERMS = [
+    "پروکسی", "proxy", "پراکسی", "فیلترشکن",
+    "vpn", "وی‌پی‌ان", "وی پی ان", "کانفیگ", "config",
+    "v2ray", "vmess", "vless", "خرید اشتراک",
+    "فروش اشتراک", "سرور اختصاصی"
+]
+
+
+def is_blocked_promotion(text):
+    lowered = text.lower()
+    return any(term in lowered for term in BLOCKED_PROMO_TERMS)
+
+
 def is_relevant(text):
     text = text.lower()
-
+    if is_blocked_promotion(text):
+        return False
     return any(
         keyword.lower() in text
         for keyword in REGION_KEYWORDS + SCHOOL_KEYWORDS
@@ -414,7 +440,7 @@ def read_telegram_channels():
                 if not text_element or not date_element:
                     continue
 
-                text = clean_text(text_element.get_text(" ", strip=True))
+                text = clean_message_text(text_element)
                 if len(text) < 40:
                     continue
 
@@ -441,10 +467,12 @@ def read_telegram_channels():
                 if not link:
                     continue
 
-                title = text[:250]
+                lines = [line.strip() for line in text.splitlines() if line.strip()]
+                title = lines[0][:250] if lines else text[:250]
+                summary = "\\n".join(lines[1:]).strip() or text
                 articles.append({
                     "title": title,
-                    "summary": text,
+                    "summary": summary,
                     "url": link,
                     "source": source_name,
                     "timestamp": published_at.isoformat(),
@@ -639,66 +667,38 @@ def unpin_message(message_id):
 # =========================================================
 
 def build_news_message(group):
-    # Prefer the article with the longest summary.
     main_article = max(
         group,
         key=lambda item: len(item.get("summary", ""))
     )
 
-    title = translate_to_persian(
-        main_article["title"]
-    )
+    title = translate_to_persian(main_article["title"]).strip()
+    summary = translate_to_persian(main_article.get("summary", "")).strip()
 
-    summary = translate_to_persian(
-        main_article.get("summary", "")
-    )
+    # Remove a repeated headline at the beginning of the body.
+    normalized_title = normalize_title(title)
+    summary_lines = [line.strip() for line in summary.splitlines() if line.strip()]
+    while summary_lines and (
+        normalize_title(summary_lines[0]) == normalized_title
+        or fuzz.ratio(normalize_title(summary_lines[0]), normalized_title) >= 94
+    ):
+        summary_lines.pop(0)
 
-    title = html.escape(title)
-    summary = html.escape(summary)
+    summary = "\\n".join(summary_lines).strip()
+    summary = re.sub(r"(?<!\\n)\\s+(?=(?:[۱-۹۰-۹]+[.)、]|[-•]))", "\\n", summary)
+    summary = re.sub(r"(?m)^([۱-۹۰-۹]+)[.)、]\\s*", r"\\1. ", summary)
+    summary = re.sub(r"\\n{3,}", "\\n\\n", summary)
 
-    sources = []
-    seen_urls = set()
+    parts = [f"📰 <b>{html.escape(title)}</b>"]
+    if summary:
+        parts.extend(["", html.escape(summary)])
+    parts.extend(["", f"<i>زمان انتشار: {format_time()}</i>"])
 
-    for article in group:
-
-        link = article["url"]
-
-        if link in seen_urls:
-            continue
-
-        seen_urls.add(link)
-
-        source_name = html.escape(
-            article["source"]
-        )
-
-        safe_url = html.escape(
-            link,
-            quote=True
-        )
-
-        sources.append(
-            f'• <a href="{safe_url}">{source_name}</a>'
-        )
-
-    sources_text = "\n".join(sources)
-
-    message = (
-        f"📰 <b>{title}</b>\n\n"
-        f"{summary}\n\n"
-        f"<b>منابع:</b>\n"
-        f"{sources_text}\n\n"
-        f"<i>زمان انتشار: {format_time()}</i>"
-    )
-
+    message = "\\n".join(parts)
     if len(message) > MAX_MESSAGE_LENGTH:
         message = message[:MAX_MESSAGE_LENGTH - 30]
-        message += "\n\n<i>ادامه متن کوتاه شده است.</i>"
-
+        message += "\\n\\n<i>ادامه متن کوتاه شده است.</i>"
     return message
-
-
-# =========================================================
 # PUBLISH NEWS
 # =========================================================
 
