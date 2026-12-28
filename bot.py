@@ -227,12 +227,12 @@ def clean_text(value):
 def clean_message_text(element):
     """Clean Telegram text without destroying paragraphs and list breaks."""
     for br in element.find_all("br"):
-        br.replace_with("\\n")
-    text = element.get_text("\\n", strip=True)
-    text = html.unescape(text).replace("\\r", "")
-    text = re.sub(r"[ \\t]+", " ", text)
-    text = re.sub(r" *\\n *", "\\n", text)
-    text = re.sub(r"\\n{3,}", "\\n\\n", text)
+        br.replace_with("\n")
+    text = element.get_text("\n", strip=True)
+    text = html.unescape(text).replace("\r", "")
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r" *\n *", "\n", text)
+    text = re.sub(r"\n{3,}", "\n\n", text)
     return text.strip()
 
 
@@ -684,21 +684,23 @@ def build_news_message(group):
     ):
         summary_lines.pop(0)
 
-    summary = "\\n".join(summary_lines).strip()
-    summary = re.sub(r"(?<!\\n)\\s+(?=(?:[۱-۹۰-۹]+[.)、]|[-•]))", "\\n", summary)
-    summary = re.sub(r"(?m)^([۱-۹۰-۹]+)[.)、]\\s*", r"\\1. ", summary)
-    summary = re.sub(r"\\n{3,}", "\\n\\n", summary)
+    summary = "\n".join(summary_lines).strip()
+    summary = re.sub(r"(?<!\n)\s+(?=(?:[۱-۹۰-۹]+[.)、]|[-•]))", "\n", summary)
+    summary = re.sub(r"(?m)^([۱-۹۰-۹]+)[.)、]\s*", r"\1. ", summary)
+    summary = re.sub(r"\n{3,}", "\n\n", summary)
 
     parts = [f"📰 <b>{html.escape(title)}</b>"]
     if summary:
         parts.extend(["", html.escape(summary)])
     parts.extend(["", f"<i>زمان انتشار: {format_time()}</i>"])
 
-    message = "\\n".join(parts)
+    message = "\n".join(parts)
     if len(message) > MAX_MESSAGE_LENGTH:
         message = message[:MAX_MESSAGE_LENGTH - 30]
-        message += "\\n\\n<i>ادامه متن کوتاه شده است.</i>"
+        message += "\n\n<i>ادامه متن کوتاه شده است.</i>"
     return message
+
+
 # PUBLISH NEWS
 # =========================================================
 
