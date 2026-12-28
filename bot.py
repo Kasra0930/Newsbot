@@ -153,6 +153,13 @@ REGION_KEYWORDS = [
     "حزب الله", "سوریه", "عراق", "یمن"
 ]
 
+SCHOOL_KEYWORDS = [
+    "مدرسه", "مدارس", "تعطیلی", "غیرحضوری", "غیر حضوری",
+    "آموزش و پرورش", "آموزش‌وپرورش", "دانش آموز", "دانش‌آموز",
+    "امتحانات", "کلاس درس", "مهدکودک", "مهد کودک", "دانشگاه",
+    "school", "schools", "education ministry", "class suspended"
+]
+
 
 # =========================================================
 # STATE MANAGEMENT
@@ -226,7 +233,7 @@ def is_relevant(text):
 
     return any(
         keyword.lower() in text
-        for keyword in REGION_KEYWORDS
+        for keyword in REGION_KEYWORDS + SCHOOL_KEYWORDS
     )
 
 
@@ -341,12 +348,29 @@ def read_rss_sources():
                 if not is_relevant(combined_text):
                     continue
 
+                published_at = None
+                parsed_date = entry.get("published_parsed") or entry.get("updated_parsed")
+                if parsed_date:
+                    try:
+                        published_at = datetime.fromtimestamp(
+                            time.mktime(parsed_date),
+                            TEHRAN
+                        )
+                    except (OverflowError, OSError, TypeError, ValueError):
+                        published_at = None
+
+                if published_at is None:
+                    continue
+
+                if current_time() - published_at > timedelta(hours=MAX_NEWS_AGE_HOURS):
+                    continue
+
                 articles.append({
                     "title": title,
                     "summary": summary,
                     "url": link,
                     "source": source["name"],
-                    "timestamp": current_time().isoformat(),
+                    "timestamp": published_at.isoformat(),
                     "origin": "rss"
                 })
 
