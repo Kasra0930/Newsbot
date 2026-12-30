@@ -21,6 +21,9 @@ concurrency:
 
 jobs:
   monitor:
+    # Scheduled publishing can be paused from the GitHub Pages control panel.
+    # Missing NEWSBOT_ENABLED defaults to enabled to preserve existing behavior.
+    if: github.event_name != 'schedule' || vars.NEWSBOT_ENABLED != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 5
 
