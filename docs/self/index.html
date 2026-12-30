@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>Lord Self — Control Center</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0e1726;
+  --surface:#152238;
+  --surface-raised:#1a2a42;
+  --surface-inset:#0d1828;
+  --line:#2b405b;
+  --text:#edf3fb;
+  --muted:#9aabc1;
+  --blue:#78b5ed;
+  --blue-strong:#9acafb;
+  --green:#50c99a;
+  --red:#e87984;
+  --yellow:#e9bf70;
+}
+*{box-sizing:border-box}
+html{min-width:320px;scroll-behavior:smooth}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font:14px/1.75 Tahoma,Arial,sans-serif}
+button,input{font:inherit}
+main{width:min(100% - 36px,1120px);margin:32px auto 26px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.brand{display:flex;align-items:center;gap:13px;min-width:0}
+.logo{width:48px;height:48px;flex:0 0 48px;border-radius:15px;background:#203a57;border:1px solid #355273;color:#a9d4f7;display:grid;place-items:center;font-size:22px;font-weight:800}
+.brand h1{font-size:21px;line-height:1.35;margin:0 0 4px;letter-spacing:-.2px}
+.brand p{margin:0;color:var(--muted);font-size:12px}
+.pill{border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:#bdcce0;background:#132137;font-size:11px;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.16fr) minmax(310px,.84fr);gap:16px;align-items:stretch}
+.card{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 10px 28px rgba(0,0,0,.12)}
+.wide{grid-column:1/-1}
+.card h2{font-size:15px;font-weight:700;margin:0 0 17px;color:#f0f5fc}
+.muted{color:var(--muted);font-size:12px;line-height:1.9}
+.status{display:flex;align-items:center;gap:14px;margin:5px 0 21px;min-height:45px}
+.status strong{font-size:25px;letter-spacing:-.4px}
+.dot{width:12px;height:12px;flex:0 0 12px;border-radius:50%;background:#8391a5;border:3px solid #344258;box-shadow:0 0 0 4px rgba(131,145,165,.08)}
+.dot.on{background:var(--green);border-color:#285e50;box-shadow:0 0 0 4px rgba(80,201,154,.10)}
+.dot.bad{background:var(--red);border-color:#673b48;box-shadow:0 0 0 4px rgba(232,121,132,.10)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stat{min-width:0;background:var(--surface-inset);border:1px solid #263a54;border-radius:12px;padding:12px 13px}
+.stat span{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}
+.stat b{display:block;font-size:13px;font-weight:700;overflow-wrap:anywhere;line-height:1.6}
+label{display:block;font-size:12px;color:#bdcce0;margin-bottom:8px}
+input{width:100%;min-width:0;background:var(--surface-inset);border:1px solid #344a65;border-radius:11px;color:var(--text);padding:12px 13px;font:inherit;outline:none}
+input::placeholder{color:#71839c}
+input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(120,181,237,.12)}
+.row{display:flex;gap:9px;align-items:center}
+.row input{flex:1}
+button{border:1px solid transparent;border-radius:10px;min-height:42px;padding:10px 16px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;background:var(--blue);color:#102033;white-space:nowrap;transition:background .15s,border-color .15s}
+button:hover{filter:brightness(1.07)}
+button:focus-visible{outline:2px solid var(--blue-strong);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.secondary{background:#293e59;color:#e5edf7;border-color:#3a5270}
+.danger{background:#693541;color:#ffe8eb;border-color:#80505a}
+.success{background:#1d624d;color:#e0fff2;border-color:#2d8064}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:17px}
+.note{margin:13px 0 0;font-size:11px;color:var(--muted);line-height:1.9}
+.note a{color:var(--blue-strong);text-decoration:none}
+.note a:hover{text-decoration:underline}
+.message{margin-top:13px;padding:10px 12px;border-radius:10px;background:#102037;color:var(--muted);font-size:12px;line-height:1.8;display:none}
+.message.show{display:block}
+.message.error{color:#ffc0c7;border:1px solid #673b48;background:#2b1d2a}
+.message.ok{color:#b6f2d7;border:1px solid #2d6653;background:#142d2b}
+.run{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:13px 14px;margin:8px 0;background:var(--surface-inset);border:1px solid #263a54;border-radius:12px}
+.run:last-child{margin-bottom:0}
+.run b{font-size:12px;line-height:1.6}
+.run small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.tag{font-size:11px;border-radius:7px;padding:5px 9px;background:#293e59;color:#d5e5f6;white-space:nowrap}
+.tag.good{background:#194b3c;color:#a9efd1}
+.tag.fail{background:#532b36;color:#ffc2c9}
+.tag.wait{background:#4a3d26;color:#f3d99e}
+.empty{color:var(--muted);font-size:12px;padding:14px 2px}
+.footer{text-align:center;color:#788ba5;font-size:10px;margin:20px 0 6px;padding-top:13px;border-top:1px solid rgba(43,64,91,.65)}
+@media(max-width:820px){
+  main{margin-top:22px}
+  .grid{grid-template-columns:1fr}
+  .wide{grid-column:auto}
+}
+@media(max-width:560px){
+  main{width:calc(100% - 24px);margin:15px auto 22px}
+  .top{align-items:flex-start;margin-bottom:14px}
+  .brand{gap:10px}
+  .logo{width:43px;height:43px;flex-basis:43px;border-radius:13px}
+  .brand h1{font-size:18px}
+  .brand p{font-size:11px}
+  .pill{width:100%;text-align:center;white-space:normal}
+  .card{padding:17px;border-radius:15px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .stat{padding:10px}
+  .stat:last-child{grid-column:1/-1}
+  .row{align-items:stretch;flex-direction:column}
+  .row button{width:100%}
+  .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .actions button{width:100%;white-space:normal;padding:10px 8px}
+  .run{align-items:flex-start;flex-direction:column;gap:9px}
+  .run>div:last-child{display:flex;align-items:center;gap:9px;width:100%}
+  .run a{margin-inline-start:auto}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header class="top">
+ <div class="brand"><div class="logo">L</div><div><h1>Lord Self</h1><p>مرکز کنترل سلف‌بات تلگرام</p></div></div>
+ <div class="pill">GitHub Actions · Telethon · 120 min max · <a href="../" style="color:var(--blue-strong);text-decoration:none">پنل Newsbot</a></div>
+</header>
+<section class="grid">
+ <article class="card">
+  <h2>وضعیت سلف‌بات</h2>
+  <div class="status"><i id="dot" class="dot"></i><strong id="state">نامشخص</strong></div>
+  <div class="stats">
+   <div class="stat"><span>آخرین اجرا</span><b id="lastRun">—</b></div>
+   <div class="stat"><span>نتیجه</span><b id="lastResult">—</b></div>
+   <div class="stat"><span>شناسه اجرا</span><b id="runId">—</b></div>
+  </div>
+  <div class="actions">
+   <button id="start" onclick="startBot()">روشن کردن</button>
+   <button id="stop" class="danger" onclick="stopBot()">خاموش کردن</button>
+   <button id="restart" class="secondary" onclick="restartBot()">راه‌اندازی مجدد</button>
+   <button id="refresh" class="secondary" onclick="refreshAll()">به‌روزرسانی</button>
+  </div>
+  <div id="statusMsg" class="message"></div>
+  <p class="note">هر نشست حداکثر ۲ ساعت اجرا می‌شود. GitHub Actions میزبان اجرای موقت است و سرویس ۲۴/۷ محسوب نمی‌شود.</p>
+ </article>
+ <article class="card">
+  <h2>اتصال امن به GitHub</h2>
+  <label for="token">Fine-grained Personal Access Token</label>
+  <div class="row"><input id="token" type="password" autocomplete="off" placeholder="github_pat_..." /><button id="connect" onclick="connect()">اتصال</button></div>
+  <div class="actions"><button class="secondary" onclick="disconnect()">قطع اتصال</button></div>
+  <div id="authMsg" class="message"></div>
+  <p class="note">توکن فقط در sessionStorage همین مرورگر نگهداری می‌شود و به سرور پنل ارسال نمی‌شود. دسترسی لازم: فقط مخزن Kasra0930/Self و مجوز Actions با سطح Read and write.</p>
+  <p class="note"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener" style="color:#8dbaff">ساخت توکن در GitHub</a></p>
+ </article>
+ <article class="card wide">
+  <h2>تاریخچه اجراها</h2>
+  <div id="runs"><div class="empty">برای مشاهده اجراها ابتدا به GitHub متصل شو.</div></div>
+ </article>
+</section>
+<div class="footer">Lord Self Control Center · توکن را با هیچ‌کس به اشتراک نگذار.</div>
+</main>
+<script>
+const OWNER="Kasra0930", REPO="Self", WORKFLOW="selfbot.yml", BRANCH="main";
+const API="https://api.github.com/repos/"+OWNER+"/"+REPO;
+let token=sessionStorage.getItem("lordself_token")||"";
+document.getElementById("token").value=token;
+function message(id,text,type){const el=document.getElementById(id);el.textContent=text;el.className="message show "+(type||"");}
+function hideMessage(id){document.getElementById(id).className="message";}
+function headers(){return {"Accept":"application/vnd.github+json","Authorization":"Bearer "+token,"X-GitHub-Api-Version":"2022-11-28"};}
+async function api(path,options){const r=await fetch(API+path,{...options,headers:{...headers(),...(options&&options.headers||{})}});if(r.status===204)return null;let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.message||("GitHub API error "+r.status));return data;}
+function connected(){return !!token;}
+async function connect(){token=document.getElementById("token").value.trim();if(!token){message("authMsg","توکن را وارد کن.","error");return;}sessionStorage.setItem("lordself_token",token);try{await api("/actions/workflows/"+WORKFLOW);message("authMsg","اتصال موفق بود. دسترسی مخزن تأیید شد.","ok");await refreshAll();}catch(e){sessionStorage.removeItem("lordself_token");token="";message("authMsg","اتصال ناموفق: "+e.message,"error");}}
+function disconnect(){sessionStorage.removeItem("lordself_token");token="";document.getElementById("token").value="";document.getElementById("runs").innerHTML='<div class="empty">اتصال قطع شد.</div>';message("authMsg","توکن از نشست مرورگر پاک شد.","ok");}
+async function workflowId(){const w=await api("/actions/workflows/"+WORKFLOW);if(w.state!=="active")throw new Error("Workflow غیرفعال است.");return w.id;}
+async function getRuns(){const id=await workflowId();const d=await api("/actions/runs?per_page=20&branch="+BRANCH);return (d.workflow_runs||[]).filter(x=>x.workflow_id===id);}
+function active(r){return ["queued","in_progress","waiting","requested","pending"].includes(r.status);}
+function fmt(s){if(!s)return "—";return new Date(s).toLocaleString("fa-IR");}
+function label(r){if(active(r))return ["در حال اجرا","wait"];if(r.conclusion==="success")return ["موفق","good"];if(["failure","cancelled","timed_out","action_required"].includes(r.conclusion))return ["ناموفق / متوقف","fail"];return [r.conclusion||r.status,""];}
+function escapeHtml(value){return String(value==null?"":value).replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));}
+function runUrl(value){try{const u=new URL(value);return u.protocol==="https:"&&u.hostname==="github.com"?u.href:"#";}catch(_){return "#";}}
+function drawRuns(runs){const root=document.getElementById("runs");if(!runs.length){root.innerHTML='<div class="empty">هنوز اجرایی ثبت نشده است.</div>';return;}root.innerHTML=runs.map(r=>{const l=label(r);const url=escapeHtml(runUrl(r.html_url));return '<div class="run"><div><b>#'+escapeHtml(r.run_number)+' · '+escapeHtml(r.name||"Self Bot Session")+'</b><small>'+escapeHtml(fmt(r.created_at))+' · '+escapeHtml(r.event)+'</small></div><div style="display:flex;align-items:center;gap:8px"><span class="tag '+l[1]+'">'+escapeHtml(l[0])+'</span><a href="'+url+'" target="_blank" rel="noopener noreferrer" style="color:#9acafb;font-size:11px">جزئیات</a></div></div>';}).join("");}
+async function refreshAll(){if(!connected()){message("authMsg","ابتدا توکن GitHub را وارد کن.","error");return;}const b=document.getElementById("refresh");b.disabled=true;try{const runs=await getRuns();const current=runs.find(active);const latest=runs[0];document.getElementById("dot").className="dot "+(current?"on":"");document.getElementById("state").textContent=current?"روشن":"خاموش";document.getElementById("lastRun").textContent=latest?fmt(latest.created_at):"—";document.getElementById("lastResult").textContent=latest?label(latest)[0]:"—";document.getElementById("runId").textContent=current?current.id:(latest?latest.id:"—");drawRuns(runs);hideMessage("statusMsg");}catch(e){message("statusMsg","خطا در دریافت وضعیت: "+e.message,"error");}finally{b.disabled=false;}}
+async function startBot(){await command(async()=>{const runs=await getRuns();const current=runs.find(active);if(current)throw new Error("سلف‌بات از قبل فعال است.");await api("/actions/workflows/"+WORKFLOW+"/dispatches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:BRANCH,inputs:{duration_minutes:"120"}})});message("statusMsg","درخواست روشن شدن ثبت شد. چند لحظه بعد وضعیت را به‌روزرسانی کن.","ok");});}
+async function stopBot(){await command(async()=>{const runs=await getRuns();const current=runs.filter(active);if(!current.length)throw new Error("اجرای فعالی پیدا نشد.");for(const r of current)await api("/actions/runs/"+r.id+"/cancel",{method:"POST"});message("statusMsg","درخواست توقف برای "+current.length+" اجرا ارسال شد.","ok");});}
+async function restartBot(){await command(async()=>{const runs=await getRuns();for(const r of runs.filter(active))await api("/actions/runs/"+r.id+"/cancel",{method:"POST"});await api("/actions/workflows/"+WORKFLOW+"/dispatches",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ref:BRANCH,inputs:{duration_minutes:"120"}})});message("statusMsg","درخواست راه‌اندازی مجدد ثبت شد.","ok");});}
+async function command(fn){if(!connected()){message("statusMsg","ابتدا به GitHub متصل شو.","error");return;}for(const id of ["start","stop","restart"])document.getElementById(id).disabled=true;try{await fn();await refreshAll();}catch(e){message("statusMsg","عملیات ناموفق: "+e.message,"error");}finally{for(const id of ["start","stop","restart"])document.getElementById(id).disabled=false;}}
+if(token)refreshAll();
+setInterval(() => { if (token && document.visibilityState === "visible") refreshAll(); }, 20000);
+</script>
+</body>
+</html>
