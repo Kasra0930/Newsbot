@@ -4,6 +4,7 @@
   "main":"src/index.js",
   "compatibility_date":"2026-12-30",
   "workers_dev":true,
+  "vars":{"CF_ACCOUNT_ID":"0e53d486fed6751a21ef0bbf8f58b13c"},
   "observability":{"enabled":true,"logs":{"enabled":true,"invocation_logs":true},"traces":{"enabled":true}},
   "d1_databases":[{"binding":"DB","database_name":"newsbot-control-db","database_id":"7924fac2-2d90-4714-8c3a-910134865890"}],
   "triggers":{"crons":["*/5 * * * *"]}
