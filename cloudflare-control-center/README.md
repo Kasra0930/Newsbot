@@ -23,7 +23,7 @@ A Cloudflare Worker dashboard and scheduled news publishing engine for the exist
 4. Apply schema: `npx wrangler d1 execute newsbot-control-db --remote --file=schema.sql`.
 5. Deploy: `npx wrangler deploy`.
 
-Open the Worker `workers.dev` URL. The dashboard prompts for `PANEL_PASSWORD`; the password is held in browser session storage only. The engine is disabled by default.
+Open the Worker `workers.dev` URL. The dashboard prompts for `PANEL_PASSWORD`; the password is held in browser session storage only. The engine is disabled by default. A database-independent health endpoint is available at `/healthz`.
 
 ## Local development
 ```bash
@@ -50,7 +50,7 @@ A Worker has been deployed to the connected Cloudflare account:
 Expected dashboard URL:
 `https://newsbot-control-center.zeus-zdzbfa.workers.dev`
 
-The Worker is deployed, but Cloudflare inventory and Telegram publishing remain unavailable until their respective secrets are configured. The publishing engine is disabled by default.
+The Worker is deployed with its required secret bindings. Secret values are never returned by the dashboard. The publishing engine remains disabled by default.
 
 ## Add the required secrets in Cloudflare
 
@@ -68,3 +68,11 @@ Do not put these values in GitHub files or send them in chat. The account ID is 
 ## Switching from GitHub Actions
 
 The existing Python workflow in `.github/workflows/news.yml` still runs every 10 minutes. Keep the Cloudflare engine disabled while that workflow is active. When you are ready to move publishing to Cloudflare, disable the GitHub Actions schedule (or disable that workflow) first, then enable automatic publishing in this panel. This avoids duplicate Telegram posts.
+
+
+## Runtime diagnostics
+
+- Open `/healthz` to check that the Worker request handler responds without touching D1 or reading any secrets.
+- After signing in to the dashboard, use **بررسی Secretها و سرویس‌ها** to verify the D1 connection, Telegram bot token, destination channel access, and read-only Cloudflare API permissions.
+- The diagnostics endpoint reports only pass/fail states. It never returns secret values.
+- The public dashboard route no longer runs D1 schema initialization before sending the HTML page. D1 initialization happens only on authenticated API routes.
