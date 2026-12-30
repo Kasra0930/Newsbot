@@ -82,6 +82,49 @@ jobs:
           PY
           node --check /tmp/newsbot-dashboard.js
 
+      - name: Extract and validate Lord Self dashboard JavaScript
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.parts = []
+                  self.current = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      if "src" in dict(attrs):
+                          raise SystemExit("External scripts are not allowed in the Self control panel.")
+                      self.inside = True
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.inside:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.inside:
+                      self.parts.append("".join(self.current))
+                      self.inside = False
+
+          source = Path("docs/self/index.html").read_text(encoding="utf-8")
+          parser = Scripts()
+          parser.feed(source)
+          if len(parser.parts) != 1:
+              raise SystemExit(f"Expected exactly one inline script, found {len(parser.parts)}")
+          required = ["selfbot.yml", "sessionStorage", "workflow_dispatch", "startBot", "stopBot", "restartBot"]
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Missing Self dashboard features: " + ", ".join(missing))
+          Path("/tmp/lord-self-dashboard.js").write_text(parser.parts[0], encoding="utf-8")
+          print("Lord Self dashboard structure checks passed.")
+          PY
+          node --check /tmp/lord-self-dashboard.js
+
       - name: Validate Python news engine syntax
         run: python -m compileall -q bot.py
 
