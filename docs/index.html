@@ -37,7 +37,6 @@
           <li>Repository access: فقط <b>Kasra0930/Newsbot</b></li>
           <li><b>Actions</b>: Read and write</li>
           <li><b>Variables</b>: Read and write</li>
-          <li><b>Contents</b>: Read-only</li>
         </ol>
         <p>ساخت توکن: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → Fine-grained tokens</a></p>
         <p>توکن را در فایل‌های پروژه، چت، یا GitHub قرار نده. با خروج از پنل یا بستن نشست، توکن از session مرورگر پاک می‌شود.</p>
@@ -154,10 +153,16 @@
     }
     const base = "/repos/" + OWNER + "/" + REPO;
     function showError(message) {
+      $("globalError").style.background = "";
+      $("globalError").style.borderColor = "";
+      $("globalError").style.color = "";
       $("globalError").textContent = message;
       $("globalError").classList.remove("hidden");
     }
     function clearError() {
+      $("globalError").style.background = "";
+      $("globalError").style.borderColor = "";
+      $("globalError").style.color = "";
       $("globalError").textContent = "";
       $("globalError").classList.add("hidden");
     }
@@ -228,7 +233,7 @@
       $("runsBody").innerHTML = runs.length ? runs.map(run => {
         const status = statusLabel(run);
         const url = String(run.html_url || "");
-        const safeUrl = url.startsWith("https://github.com/") ? url : "#";
+        const safeUrl = safeText(url.startsWith("https://github.com/") ? url : "#");
         return "<tr><td><a href=\"" + safeUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\">#" + safeText(run.run_number) + "</a></td>" +
           "<td>" + safeText(tehranDate(run.created_at)) + "</td>" +
           "<td>" + safeText(eventLabel(run.event)) + "</td>" +
@@ -247,6 +252,7 @@
         const repo = await api("/repos/" + OWNER + "/" + REPO);
         if (!repo || repo.full_name.toLowerCase() !== (OWNER + "/" + REPO).toLowerCase()) throw new Error("اتصال به مخزن مورد انتظار تأیید نشد.");
         sessionStorage.setItem(TOKEN_KEY,token);
+        $("token").value = "";
         $("login").classList.add("hidden");
         $("dashboard").classList.remove("hidden");
         $("repoLink").href = repo.html_url;
