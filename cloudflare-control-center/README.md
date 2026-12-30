@@ -35,3 +35,34 @@ npx wrangler dev
 - Public Telegram HTML parsing is best-effort and may need updates if Telegram changes its markup.
 - Do not enable this engine and the existing GitHub Actions publisher simultaneously, or duplicate posts may occur.
 - Cloudflare Cron Triggers use UTC; the configured interval is elapsed-time based.
+
+
+## Current Cloudflare resources
+
+A Worker has been deployed to the connected Cloudflare account:
+- Worker: `newsbot-control-center`
+- D1 database: `newsbot-control-db`
+- D1 database ID: `7924fac2-2d90-4714-8c3a-910134865890`
+- Cron trigger: `*/5 * * * *`
+- Workers.dev subdomain: enabled
+
+Expected dashboard URL:
+`https://newsbot-control-center.zeus-zdzbfa.workers.dev`
+
+The Worker is deployed, but the publishing engine remains disabled until its secrets are configured.
+
+## Add the required secrets in Cloudflare
+
+In **Cloudflare Dashboard → Workers & Pages → newsbot-control-center → Settings → Variables and Secrets**, add these as secrets:
+
+| Name | Value |
+|---|---|
+| `PANEL_PASSWORD` | A new, unique password with at least 20 characters |
+| `TELEGRAM_BOT_TOKEN` | The token from BotFather |
+| `CHANNEL_ID` | Destination channel ID or `@channel_username` |
+
+Do not put these values in GitHub files or send them in chat. After saving the secrets, open the dashboard URL and enter the panel password. Use **Run manually** once before enabling automatic publishing.
+
+## Switching from GitHub Actions
+
+The existing Python workflow in `.github/workflows/news.yml` still runs every 10 minutes. Keep the Cloudflare engine disabled while that workflow is active. When you are ready to move publishing to Cloudflare, disable the GitHub Actions schedule (or disable that workflow) first, then enable automatic publishing in this panel. This avoids duplicate Telegram posts.
