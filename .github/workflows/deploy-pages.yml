@@ -116,7 +116,7 @@ jobs:
           parser.feed(source)
           if len(parser.parts) != 1:
               raise SystemExit(f"Expected exactly one inline script, found {len(parser.parts)}")
-          required = ["selfbot.yml", "sessionStorage", "workflow_dispatch", "startBot", "stopBot", "restartBot"]
+          required = ["selfbot.yml", "sessionStorage", "/dispatches", "startBot", "stopBot", "restartBot"]
           missing = [item for item in required if item not in source]
           if missing:
               raise SystemExit("Missing Self dashboard features: " + ", ".join(missing))
