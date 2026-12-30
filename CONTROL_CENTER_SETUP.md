@@ -23,7 +23,13 @@ Do not commit the token, put it in HTML, or share it in chat. The dashboard stor
 
 ## Enable GitHub Pages
 
-In the repository settings, open **Pages** and set **Build and deployment → Source** to **GitHub Actions**. The workflow `.github/workflows/deploy-pages.yml` publishes the `docs/` directory.
+This is a one-time repository setting that the workflow cannot enable using the automatically provided `GITHUB_TOKEN`:
+
+1. Open **Settings → Pages** in the repository.
+2. Under **Build and deployment → Source**, select **GitHub Actions**.
+3. Save the setting, then open **Actions → Deploy Newsbot Control Center → Run workflow** (or push an update under `docs/`).
+
+The deployment workflow first checks the dashboard JavaScript and the Python bot syntax, then publishes only the `docs/` directory. It does not include Telegram secrets.
 
 Expected URL after deployment:
 
