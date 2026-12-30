@@ -5,6 +5,6 @@
   "compatibility_date":"2026-12-30",
   "workers_dev":true,
   "observability":{"enabled":true,"logs":{"enabled":true,"invocation_logs":true},"traces":{"enabled":true}},
-  "d1_databases":[{"binding":"DB","database_name":"newsbot-control-db","database_id":"REPLACE_WITH_D1_DATABASE_ID"}],
+  "d1_databases":[{"binding":"DB","database_name":"newsbot-control-db","database_id":"7924fac2-2d90-4714-8c3a-910134865890"}],
   "triggers":{"crons":["*/5 * * * *"]}
 }
