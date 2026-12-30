@@ -1,0 +1,27 @@
+name: Validate Cloudflare Control Center
+
+on:
+  push:
+    branches: [cloudflare-control-center]
+    paths:
+      - "cloudflare-control-center/**"
+      - ".github/workflows/validate-control-center.yml"
+  pull_request:
+    paths:
+      - "cloudflare-control-center/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Worker JavaScript syntax
+        run: node --check cloudflare-control-center/src/index.js
+      - name: Check SQL schema file exists
+        run: test -s cloudflare-control-center/schema.sql
