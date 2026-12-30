@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1220">
+  <meta name="description" content="پنل مدیریت Newsbot از طریق GitHub Actions">
+  <title>Newsbot Control Center</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121e30;--panel2:#17263b;--line:#283a52;--muted:#8fa4bd;--text:#edf4fc;--blue:#65a9e8;--green:#45c79a;--red:#ee7180;--amber:#e6b65c}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 85% 0%,#18314b 0,transparent 34%),var(--bg);color:var(--text);font:14px/1.8 Tahoma,Arial,sans-serif}
+    button,input{font:inherit}button{cursor:pointer;border:0;border-radius:10px;padding:10px 15px;background:var(--blue);color:#071321;font-weight:700;transition:.15s}button:hover{filter:brightness(1.08);transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait;transform:none}
+    .secondary{background:#2b405a;color:var(--text)}.danger{background:#633140;color:#fff}.success{background:#1d745e;color:#fff}.hidden{display:none!important}
+    .wrap{max-width:1180px;margin:auto;padding:26px 18px 50px}.header{display:flex;justify-content:space-between;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:24px}.brand{display:flex;align-items:center;gap:13px}.mark{width:46px;height:46px;border-radius:14px;background:linear-gradient(140deg,#6db8f5,#3f789e);display:grid;place-items:center;color:#071321;font-size:22px;font-weight:900}.brand h1{font-size:21px;margin:0}.brand p{margin:2px 0 0;color:var(--muted);font-size:12px}.header-actions{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+    .pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--muted);font-size:12px}.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}.dot.ok{background:var(--green)}.dot.warn{background:var(--amber)}.dot.bad{background:var(--red)}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:18px 0}.card,.panel{background:linear-gradient(145deg,rgba(23,38,59,.96),rgba(17,29,46,.96));border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 35px rgba(0,0,0,.13)}.card{padding:17px}.card-label{color:var(--muted);font-size:12px}.card-value{font-size:22px;font-weight:800;margin-top:5px;letter-spacing:.2px}.card-note{font-size:11px;color:var(--muted);margin-top:2px}
+    .columns{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}.panel{padding:20px;margin:14px 0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}.panel h2{font-size:16px;margin:0}.muted{color:var(--muted)}.desc{color:var(--muted);font-size:12px;margin:4px 0 13px}
+    .control-row{display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid var(--line)}.control-row:last-child{border:0}.control-title{font-weight:700}.control-hint{font-size:12px;color:var(--muted)}.actions{display:flex;gap:9px;flex-wrap:wrap}.big-status{font-size:24px;font-weight:800}.state-on{color:var(--green)}.state-off{color:var(--amber)}
+    .table-wrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:620px}th,td{text-align:right;padding:11px 9px;border-bottom:1px solid var(--line);font-size:12px}th{color:var(--muted);font-weight:600}td a{color:#8dc5ff;text-decoration:none}td a:hover{text-decoration:underline}.tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#23364e;font-size:11px}.tag.success{background:#174a3c;color:#86e3c3}.tag.failure{background:#512631;color:#ffabb5}.tag.waiting{background:#4a3b20;color:#f4d18c}
+    .notice{padding:12px 14px;border-radius:11px;background:#152b40;border:1px solid #2a4a68;color:#bdd9f4;font-size:12px;margin:12px 0}.alert{padding:11px 13px;border-radius:10px;background:#482631;border:1px solid #713b49;color:#ffd0d6;margin:12px 0;font-size:12px}.foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin-top:18px}
+    .login{max-width:560px;margin:7vh auto 0;padding:26px}.login h2{font-size:19px;margin:0 0 5px}.login p{color:var(--muted);font-size:12px}.field{margin:15px 0}.field label{display:block;font-size:12px;color:#b7c8dc;margin-bottom:6px}.field input{width:100%;border:1px solid var(--line);border-radius:10px;background:#091321;color:var(--text);padding:12px;outline:none;direction:ltr;text-align:left}.field input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #65a9e822}.login-buttons{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.help{margin-top:17px;padding:13px;border-radius:10px;background:#0e1928;border:1px solid var(--line);font-size:12px}.help ol{margin:6px 18px 0 0;padding:0}.help a{color:#8dc5ff}.loading{opacity:.7;pointer-events:none}
+    @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
+    @media(max-width:520px){.wrap{padding:17px 12px 35px}.grid{gap:9px}.card{padding:13px}.card-value{font-size:19px}.panel{padding:15px}.brand h1{font-size:18px}.header-actions{width:100%}.header-actions button{flex:1}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section id="login" class="panel login">
+      <div class="brand"><div class="mark">N</div><div><h1>Newsbot Control Center</h1><p>پنل مدیریت موتور خبررسانی</p></div></div>
+      <h2 style="margin-top:24px">اتصال امن به GitHub</h2>
+      <p>برای مشاهده وضعیت و کنترل اجرای ربات، یک Fine-grained Personal Access Token مخصوص همین مخزن وارد کن. توکن فقط در نشست فعلی مرورگر نگهداری می‌شود و در کد سایت ذخیره نشده است.</p>
+      <div class="field"><label for="token">GitHub Personal Access Token</label><input id="token" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_..." dir="ltr"></div>
+      <div class="login-buttons"><button id="connect">اتصال به مخزن</button><span id="loginMsg" class="muted"></span></div>
+      <div class="help">
+        <b>دسترسی‌های لازم برای توکن</b>
+        <ol>
+          <li>Repository access: فقط <b>Kasra0930/Newsbot</b></li>
+          <li><b>Actions</b>: Read and write</li>
+          <li><b>Variables</b>: Read and write</li>
+          <li><b>Contents</b>: Read-only</li>
+        </ol>
+        <p>ساخت توکن: <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">GitHub → Fine-grained tokens</a></p>
+        <p>توکن را در فایل‌های پروژه، چت، یا GitHub قرار نده. با خروج از پنل یا بستن نشست، توکن از session مرورگر پاک می‌شود.</p>
+      </div>
+    </section>
+
+    <section id="dashboard" class="hidden">
+      <header class="header">
+        <div class="brand"><div class="mark">N</div><div><h1>Newsbot Control Center</h1><p>مدیریت و پایش از طریق GitHub Actions</p></div></div>
+        <div class="header-actions">
+          <span class="pill"><span id="connectionDot" class="dot ok"></span><span id="connectionText">متصل به GitHub</span></span>
+          <button class="secondary" id="refresh">به‌روزرسانی</button>
+          <button class="secondary" id="logout">خروج امن</button>
+        </div>
+      </header>
+
+      <div id="globalError" class="alert hidden" role="alert"></div>
+      <section class="grid">
+        <div class="card"><div class="card-label">وضعیت زمان‌بندی</div><div class="card-value" id="scheduleValue">در حال بررسی…</div><div class="card-note">بررسی خودکار هر ۱۰ دقیقه</div></div>
+        <div class="card"><div class="card-label">آخرین اجرای ربات</div><div class="card-value" id="lastRunValue">—</div><div class="card-note" id="lastRunNote">منتظر دریافت اطلاعات</div></div>
+        <div class="card"><div class="card-label">نتیجه آخرین اجرا</div><div class="card-value" id="resultValue">—</div><div class="card-note">وضعیت GitHub Actions</div></div>
+        <div class="card"><div class="card-label">وضعیت Workflow</div><div class="card-value" id="workflowValue">—</div><div class="card-note">news.yml · شاخه main</div></div>
+      </section>
+
+      <div class="columns">
+        <section class="panel">
+          <div class="panel-head"><h2>کنترل موتور خبررسانی</h2><span class="tag" id="repoTag">Kasra0930/Newsbot</span></div>
+          <div class="control-row">
+            <div><div class="control-title">زمان‌بندی خودکار</div><div class="control-hint">خاموش کردن آن اجرای دستی را غیرفعال نمی‌کند.</div></div>
+            <div class="actions"><button id="toggleSchedule" class="success">خاموش کردن زمان‌بندی</button></div>
+          </div>
+          <div class="control-row">
+            <div><div class="control-title">اجرای فوری</div><div class="control-hint">یک اجرای جدید از workflow اصلی روی شاخه main شروع می‌کند.</div></div>
+            <div class="actions"><button id="runNow">اجرای دستی Newsbot</button></div>
+          </div>
+          <div class="control-row">
+            <div><div class="control-title">مخزن و کد اصلی</div><div class="control-hint">فایل bot.py و Workflow خبررسانی</div></div>
+            <div class="actions"><a id="repoLink" href="https://github.com/Kasra0930/Newsbot" target="_blank" rel="noopener noreferrer">باز کردن GitHub ↗</a></div>
+          </div>
+          <div class="notice">توقف زمان‌بندی با متغیر مخزن <b>NEWSBOT_ENABLED</b> انجام می‌شود. در حالت خاموش، اجرای زمان‌بندی‌شده رد می‌شود؛ دکمه اجرای دستی همچنان فعال می‌ماند.</div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head"><h2>راهنمای وضعیت</h2></div>
+          <div class="control-row"><div><div class="control-title">سبز</div><div class="control-hint">آخرین اجرا موفق بوده است.</div></div><span class="tag success">موفق</span></div>
+          <div class="control-row"><div><div class="control-title">زرد</div><div class="control-hint">اجرا در صف یا در حال انجام است.</div></div><span class="tag waiting">در حال اجرا</span></div>
+          <div class="control-row"><div><div class="control-title">قرمز</div><div class="control-hint">اجرای اخیر با خطا تمام شده است.</div></div><span class="tag failure">ناموفق</span></div>
+          <p class="desc">برای دیدن خطاهای کامل، روی شناسه هر اجرا بزن تا گزارش رسمی GitHub باز شود.</p>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="panel-head"><h2>تاریخچه اجراها</h2><span class="muted" id="updatedAt">—</span></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>شناسه</th><th>زمان (تهران)</th><th>نوع اجرا</th><th>وضعیت</th><th>جزئیات</th></tr></thead>
+            <tbody id="runsBody"><tr><td colspan="5" class="muted">در حال دریافت اطلاعات…</td></tr></tbody>
+          </table>
+        </div>
+      </section>
+      <div class="foot"><span>Newsbot · GitHub Actions Control Panel</span><span>توکن فقط در sessionStorage مرورگر نگهداری می‌شود.</span></div>
+    </section>
+  </main>
+
+  <script>
+    "use strict";
+    const OWNER = "Kasra0930";
+    const REPO = "Newsbot";
+    const BRANCH = "main";
+    const API = "https://api.github.com";
+    const TOKEN_KEY = "newsbot_control_token";
+    const $ = id => document.getElementById(id);
+    let token = sessionStorage.getItem(TOKEN_KEY) || "";
+    let scheduleEnabled = true;
+    let variableExists = false;
+    let busy = false;
+
+    function safeText(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, char => ({
+        "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      }[char]));
+    }
+    function tehranDate(value) {
+      if (!value) return "—";
+      try { return new Intl.DateTimeFormat("fa-IR",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(value)); }
+      catch (_) { return value; }
+    }
+    function apiError(data, status) {
+      let message = data && data.message ? data.message : "GitHub API request failed";
+      if (status === 401) message = "توکن معتبر نیست یا منقضی شده است. دوباره متصل شو.";
+      if (status === 403) message = "GitHub دسترسی را رد کرد. مجوزهای Actions و Variables توکن را بررسی کن یا محدودیت rate limit را ببین.";
+      if (status === 404) message = "منبع پیدا نشد یا توکن به این مخزن دسترسی ندارد.";
+      return new Error(message + " (HTTP " + status + ")");
+    }
+    async function api(path, options) {
+      const config = options || {};
+      const headers = {
+        "Accept":"application/vnd.github+json",
+        "Authorization":"Bearer " + token,
+        "X-GitHub-Api-Version":"2022-11-28"
+      };
+      if (config.body) headers["Content-Type"] = "application/json";
+      const response = await fetch(API + path, {
+        method: config.method || "GET",
+        headers,
+        body: config.body ? JSON.stringify(config.body) : undefined,
+        cache:"no-store"
+      });
+      if (response.status === 204) return null;
+      let data = {};
+      try { data = await response.json(); } catch (_) {}
+      if (!response.ok) throw apiError(data,response.status);
+      return data;
+    }
+    const base = "/repos/" + OWNER + "/" + REPO;
+    function showError(message) {
+      $("globalError").textContent = message;
+      $("globalError").classList.remove("hidden");
+    }
+    function clearError() {
+      $("globalError").textContent = "";
+      $("globalError").classList.add("hidden");
+    }
+    function setBusy(value) {
+      busy = value;
+      document.querySelectorAll("button").forEach(button => button.disabled = value);
+      $("dashboard").classList.toggle("loading",value);
+    }
+    function statusLabel(run) {
+      if (run.status !== "completed") return ["در حال اجرا","waiting"];
+      if (run.conclusion === "success") return ["موفق","success"];
+      if (run.conclusion === "failure") return ["ناموفق","failure"];
+      if (run.conclusion === "cancelled") return ["لغوشده","failure"];
+      if (run.conclusion === "skipped") return ["ردشده","waiting"];
+      return [run.conclusion || "پایان‌یافته","waiting"];
+    }
+    function eventLabel(event) {
+      return ({schedule:"زمان‌بندی",workflow_dispatch:"اجرای دستی",push:"تغییر کد",pull_request:"درخواست ادغام"}[event] || event || "—");
+    }
+    async function readScheduleVariable() {
+      try {
+        const value = await api(base + "/actions/variables/NEWSBOT_ENABLED");
+        variableExists = true;
+        return value.value !== "false";
+      } catch (error) {
+        if (String(error.message).includes("HTTP 404")) {
+          variableExists = false;
+          return true;
+        }
+        throw error;
+      }
+    }
+    async function refreshDashboard() {
+      if (busy) return;
+      clearError();
+      setBusy(true);
+      try {
+        const results = await Promise.all([
+          api(base + "/actions/workflows/news.yml"),
+          api(base + "/actions/workflows/news.yml/runs?per_page=12"),
+          readScheduleVariable()
+        ]);
+        const workflow = results[0];
+        const runs = results[1].workflow_runs || [];
+        scheduleEnabled = results[2];
+        render(workflow,runs);
+        $("connectionDot").className = "dot ok";
+        $("connectionText").textContent = "متصل به GitHub";
+      } catch (error) {
+        showError(error.message);
+        $("connectionDot").className = "dot bad";
+        $("connectionText").textContent = "خطای اتصال";
+      } finally {
+        setBusy(false);
+      }
+    }
+    function render(workflow,runs) {
+      $("scheduleValue").innerHTML = scheduleEnabled ? '<span class="state-on">روشن</span>' : '<span class="state-off">خاموش</span>';
+      $("toggleSchedule").textContent = scheduleEnabled ? "خاموش کردن زمان‌بندی" : "روشن کردن زمان‌بندی";
+      $("toggleSchedule").className = scheduleEnabled ? "danger" : "success";
+      $("workflowValue").textContent = workflow.state === "active" ? "فعال" : "غیرفعال";
+      $("lastRunValue").textContent = runs.length ? tehranDate(runs[0].created_at) : "بدون اجرا";
+      $("lastRunNote").textContent = runs.length ? "اجرای شماره " + runs[0].run_number : "هنوز اجرایی ثبت نشده است";
+      if (runs.length) {
+        const pair = statusLabel(runs[0]);
+        $("resultValue").innerHTML = '<span class="' + (pair[1] === "success" ? "state-on" : pair[1] === "failure" ? "" : "state-off") + '">' + safeText(pair[0]) + '</span>';
+      } else $("resultValue").textContent = "—";
+      $("runsBody").innerHTML = runs.length ? runs.map(run => {
+        const status = statusLabel(run);
+        const url = String(run.html_url || "");
+        const safeUrl = url.startsWith("https://github.com/") ? url : "#";
+        return "<tr><td><a href=\"" + safeUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\">#" + safeText(run.run_number) + "</a></td>" +
+          "<td>" + safeText(tehranDate(run.created_at)) + "</td>" +
+          "<td>" + safeText(eventLabel(run.event)) + "</td>" +
+          "<td><span class=\"tag " + status[1] + "\">" + safeText(status[0]) + "</span></td>" +
+          "<td><a href=\"" + safeUrl + "\" target=\"_blank\" rel=\"noopener noreferrer\">گزارش اجرا ↗</a></td></tr>";
+      }).join("") : '<tr><td colspan="5" class="muted">هنوز اجرای ثبت‌شده‌ای وجود ندارد.</td></tr>';
+      $("updatedAt").textContent = "آخرین به‌روزرسانی: " + tehranDate(new Date().toISOString());
+    }
+    async function connect() {
+      const candidate = $("token").value.trim();
+      if (!candidate) { $("loginMsg").textContent = "توکن را وارد کن."; return; }
+      $("connect").disabled = true;
+      $("loginMsg").textContent = "در حال بررسی دسترسی…";
+      token = candidate;
+      try {
+        const repo = await api("/repos/" + OWNER + "/" + REPO);
+        if (!repo || repo.full_name.toLowerCase() !== (OWNER + "/" + REPO).toLowerCase()) throw new Error("اتصال به مخزن مورد انتظار تأیید نشد.");
+        sessionStorage.setItem(TOKEN_KEY,token);
+        $("login").classList.add("hidden");
+        $("dashboard").classList.remove("hidden");
+        $("repoLink").href = repo.html_url;
+        $("loginMsg").textContent = "";
+        await refreshDashboard();
+      } catch (error) {
+        token = "";
+        sessionStorage.removeItem(TOKEN_KEY);
+        $("loginMsg").textContent = error.message;
+      } finally {
+        $("connect").disabled = false;
+      }
+    }
+    async function toggleSchedule() {
+      if (busy) return;
+      const next = !scheduleEnabled;
+      setBusy(true);
+      clearError();
+      try {
+        if (next) {
+          if (variableExists) {
+            await api(base + "/actions/variables/NEWSBOT_ENABLED",{method:"PATCH",body:{name:"NEWSBOT_ENABLED",value:"true"}});
+          }
+        } else {
+          const body = {name:"NEWSBOT_ENABLED",value:"false"};
+          if (variableExists) await api(base + "/actions/variables/NEWSBOT_ENABLED",{method:"PATCH",body});
+          else await api(base + "/actions/variables",{method:"POST",body});
+        }
+        scheduleEnabled = next;
+        $("scheduleValue").innerHTML = next ? '<span class="state-on">روشن</span>' : '<span class="state-off">خاموش</span>';
+        $("toggleSchedule").textContent = next ? "خاموش کردن زمان‌بندی" : "روشن کردن زمان‌بندی";
+        $("toggleSchedule").className = next ? "danger" : "success";
+        variableExists = true;
+        showError(next ? "زمان‌بندی روشن شد. اجرای خودکار بعدی طبق برنامه انجام می‌شود." : "زمان‌بندی خاموش شد. اجرای دستی همچنان فعال است.");
+        $("globalError").style.background = "#15372f";
+        $("globalError").style.borderColor = "#27654f";
+        $("globalError").style.color = "#b8f1db";
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        setBusy(false);
+      }
+    }
+    async function runNow() {
+      if (busy) return;
+      setBusy(true);
+      clearError();
+      try {
+        await api(base + "/actions/workflows/news.yml/dispatches",{method:"POST",body:{ref:BRANCH}});
+        showError("درخواست اجرای دستی به GitHub ارسال شد. پس از شروع، اجرا در تاریخچه ظاهر می‌شود.");
+        $("globalError").style.background = "#15372f";
+        $("globalError").style.borderColor = "#27654f";
+        $("globalError").style.color = "#b8f1db";
+        setTimeout(() => { if (token) refreshDashboard(); },5000);
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        setBusy(false);
+      }
+    }
+    function logout() {
+      sessionStorage.removeItem(TOKEN_KEY);
+      token = "";
+      $("dashboard").classList.add("hidden");
+      $("login").classList.remove("hidden");
+      $("token").value = "";
+      $("loginMsg").textContent = "از پنل خارج شدی؛ توکن از نشست مرورگر پاک شد.";
+    }
+    $("connect").addEventListener("click",connect);
+    $("token").addEventListener("keydown",event => { if(event.key === "Enter") connect(); });
+    $("refresh").addEventListener("click",refreshDashboard);
+    $("logout").addEventListener("click",logout);
+    $("toggleSchedule").addEventListener("click",toggleSchedule);
+    $("runNow").addEventListener("click",runNow);
+    if (token) {
+      $("login").classList.add("hidden");
+      $("dashboard").classList.remove("hidden");
+      refreshDashboard();
+    }
+  </script>
+</body>
+</html>
