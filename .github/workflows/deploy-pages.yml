@@ -1,0 +1,102 @@
+name: Deploy Newsbot Control Center
+
+on:
+  push:
+    branches:
+      - main
+      - github-pages-control-center
+    paths:
+      - "docs/**"
+      - ".github/workflows/deploy-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Extract and validate dashboard JavaScript
+        shell: bash
+        run: |
+          python - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+
+          class Scripts(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.inside = False
+                  self.parts = []
+                  self.current = []
+
+              def handle_starttag(self, tag, attrs):
+                  if tag.lower() == "script":
+                      attrs = dict(attrs)
+                      if "src" in attrs:
+                          raise SystemExit("External scripts are not allowed in the control panel.")
+                      self.inside = True
+                      self.current = []
+
+              def handle_data(self, data):
+                  if self.inside:
+                      self.current.append(data)
+
+              def handle_endtag(self, tag):
+                  if tag.lower() == "script" and self.inside:
+                      self.parts.append("".join(self.current))
+                      self.inside = False
+
+          source = Path("docs/index.html").read_text(encoding="utf-8")
+          parser = Scripts()
+          parser.feed(source)
+          if len(parser.parts) != 1:
+              raise SystemExit(f"Expected exactly one inline script, found {len(parser.parts)}")
+          required = ["NEWSBOT_ENABLED", "workflow_dispatch", "sessionStorage", "toggleSchedule"]
+          missing = [item for item in required if item not in source]
+          if missing:
+              raise SystemExit("Missing dashboard features: " + ", ".join(missing))
+          Path("/tmp/newsbot-dashboard.js").write_text(parser.parts[0], encoding="utf-8")
+          print("Dashboard structure checks passed.")
+          PY
+          node --check /tmp/newsbot-dashboard.js
+
+      - name: Validate Python news engine syntax
+        run: python -m compileall -q bot.py
+
+    # Only static site files are published; bot secrets never enter the artifact.
+  deploy:
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload static dashboard
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+
+      - name: Deploy dashboard
+        id: deployment
+        uses: actions/deploy-pages@v4
