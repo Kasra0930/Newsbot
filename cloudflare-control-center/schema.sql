@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sources (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, url TEXT NOT NULL UNIQUE, enabled INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS published (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT NOT NULL UNIQUE, title TEXT NOT NULL, published_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS runs (id INTEGER PRIMARY KEY AUTOINCREMENT, started_at TEXT NOT NULL, finished_at TEXT, status TEXT NOT NULL, found INTEGER NOT NULL DEFAULT 0, sent INTEGER NOT NULL DEFAULT 0, message TEXT);
+INSERT OR IGNORE INTO settings(key,value) VALUES ('enabled','false'),('interval_minutes','10'),('max_per_run','3'),('max_age_hours','2'),('pin_posts','false'),('last_run_at',''),('last_success_at','');
+INSERT OR IGNORE INTO sources(name,url,enabled) VALUES ('BBC فارسی','https://feeds.bbci.co.uk/persian/rss.xml',1),('دویچه‌وله فارسی','https://rss.dw.com/rdf/rss-fa-all',1),('الجزیره','https://www.aljazeera.com/xml/rss/all.xml',1),('فارس خبری','https://t.me/s/FarsKhabari',1);
