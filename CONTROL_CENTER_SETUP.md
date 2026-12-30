@@ -16,7 +16,6 @@ Create a fine-grained personal access token restricted to this repository only:
 
 - Actions: Read and write
 - Variables: Read and write
-- Contents: Read-only
 - Metadata: Read-only (automatically selected)
 
 Do not commit the token, put it in HTML, or share it in chat. The dashboard stores it only for the current browser session. Revoke it from GitHub settings when no longer needed.
