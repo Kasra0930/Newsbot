@@ -10,6 +10,7 @@ A Cloudflare Worker dashboard and scheduled news publishing engine for the exist
 - URL and fuzzy-title deduplication
 - Telegram publishing and optional pinning
 - D1-backed settings, publication history, and execution logs
+- Read-only Cloudflare inventory (Workers and D1 databases) in the central dashboard
 - Cron checks every five minutes; the panel controls the effective interval
 
 ## Setup
@@ -49,7 +50,7 @@ A Worker has been deployed to the connected Cloudflare account:
 Expected dashboard URL:
 `https://newsbot-control-center.zeus-zdzbfa.workers.dev`
 
-The Worker is deployed, but the publishing engine remains disabled until its secrets are configured.
+The Worker is deployed, but Cloudflare inventory and Telegram publishing remain unavailable until their respective secrets are configured. The publishing engine is disabled by default.
 
 ## Add the required secrets in Cloudflare
 
@@ -60,8 +61,9 @@ In **Cloudflare Dashboard → Workers & Pages → newsbot-control-center → Set
 | `PANEL_PASSWORD` | A new, unique password with at least 20 characters |
 | `TELEGRAM_BOT_TOKEN` | The token from BotFather |
 | `CHANNEL_ID` | Destination channel ID or `@channel_username` |
+| `CF_API_TOKEN` | Read-only Cloudflare API token with Account Workers Scripts: Read and D1: Read permissions |
 
-Do not put these values in GitHub files or send them in chat. After saving the secrets, open the dashboard URL and enter the panel password. Use **Run manually** once before enabling automatic publishing.
+Do not put these values in GitHub files or send them in chat. The account ID is configured as a non-secret Worker variable. After saving the secrets, open the dashboard URL and enter the panel password. Use **Run manually** once before enabling automatic publishing.
 
 ## Switching from GitHub Actions
 
